@@ -1,3 +1,4 @@
+from routes.threat_intelligence import threat_bp
 from flask import Flask, jsonify
 from flask_cors import CORS
 
@@ -14,6 +15,7 @@ def create_app():
     CORS(app, resources={r"/api/*": {"origins": ["http://localhost:5173"]}})
     db.init_app(app)
     app.register_blueprint(incidents_bp)
+    app.register_blueprint(threat_bp)
     app.register_blueprint(severity_bp)
 
     @app.route("/api/health", methods=["GET"])
