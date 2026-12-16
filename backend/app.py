@@ -4,10 +4,11 @@ from flask_cors import CORS
 
 from config import Config
 from database import db
-from models import Incident
+from models import Incident, Investigation, Evidence
 from routes.incidents import incidents_bp
 from routes.severity import severity_bp
-
+from routes.investigations import investigations_bp
+from routes.evidence import evidence_bp
 
 def create_app():
     app = Flask(__name__)
@@ -17,6 +18,8 @@ def create_app():
     app.register_blueprint(incidents_bp)
     app.register_blueprint(threat_bp)
     app.register_blueprint(severity_bp)
+    app.register_blueprint(investigations_bp)
+    app.register_blueprint(evidence_bp)
 
     @app.route("/api/health", methods=["GET"])
     def health_check():
