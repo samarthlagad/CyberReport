@@ -1,11 +1,483 @@
-﻿venv/
+﻿
+# Python virtual environments
+venv/
+.venv/
 backend/venv/
-__pycache__/
-*.pyc
-*.db
-*.sqlite3
-.env
+backend/.venv/
 
+# Python cache
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# SQLite database and backups
+backend/*.db
+backend/*.db-shm
+backend/*.db-wal
+backend/*.sqlite
+backend/*.sqlite3
+
+# Uploaded evidence
+backend/uploads/evidence/*
+!backend/uploads/evidence/.gitkeep
+
+# Node dependencies
+node_modules/
+frontend/node_modules/
+
+# Environment variables and secrets
 .env
 .env.*
 !.env.example
+
+# IDE settings
+.vscode/
+.idea/
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*
+```
+
+This prevents unnecessary or potentially sensitive files from being committed.
+
+If you want to retain the empty evidence directory in Git, create:
+
+```powershell
+New-Item -ItemType Directory -Force backend\uploads\evidence
+New-Item -ItemType File -Force backend\uploads\evidence\.gitkeep
+```
+
+## 4. Create backend requirements
+
+This allows other developers to install the Python dependencies without copying your virtual environment.
+
+In PowerShell:
+
+```powershell
+cd C:\Users\lagad\CyberReport\backend
+.\venv\Scripts\Activate.ps1
+pip freeze > requirements.txt
+```
+
+This creates:
+
+`CyberReport/backend/requirements.txt`
+
+Return to the project root:
+
+```powershell
+cd C:\Users\lagad\CyberReport
+```
+
+## 5. Create README.md
+
+At the root of your project, create:
+
+`C:\Users\lagad\CyberReport\README.md`
+
+Use this as your initial project documentation:
+
+<WritingBlock id="63182" variant="document"># CyberReport – Cybersecurity Incident Management System
+
+A web-based cybersecurity incident management system developed as a college group project (Group 11).
+
+CyberReport helps security analysts register, monitor, investigate, and document cybersecurity incidents through a centralized dashboard.
+
+## Features
+
+- **Incident Management:** Create, view, update, and delete incidents.
+- **Severity Assessment:** Automatically calculate severity using impact and urgency.
+- **Dashboard Analytics:** View incident statistics and severity distributions.
+- **Incident History:** Search and filter incidents by severity and status.
+- **Investigation Notes:** Record investigation findings and analyst observations.
+- **Evidence Management:** Upload and download incident-related evidence files.
+- **Audit History:** Maintain a record of incident activities.
+- **Investigation Timeline:** View chronological investigation activities.
+- **Reporting:** Export incident data to CSV and generate printable PDF reports.
+
+## Technology Stack
+
+| Component | Technology |
+|---|---|
+| Frontend | HTML, CSS, JavaScript |
+| Backend | Python, Flask |
+| Database | SQLite |
+| API | REST API |
+| Version Control | Git and GitHub |
+
+## Project Structure
+
+```text
+CyberReport/
+│
+├── backend/
+│   ├── app.py
+│   ├── requirements.txt
+│   ├── cyberreport.db
+│   └── uploads/
+│       └── evidence/
+│
+├── frontend/
+│   └── CyberReport.html
+│
+├── .gitignore
+└── README.md
+```
+
+Note: The database, uploaded evidence, virtual environment, and dependency folders are excluded from Git.
+
+## Installation and Setup
+
+### 1. Clone the repository
+
+```bash
+git clone YOUR_GITHUB_REPOSITORY_URL
+cd CyberReport
+```
+
+### 2. Set up the backend
+
+```powershell
+cd backend
+
+python -m venv venv
+
+.\venv\Scripts\Activate.ps1
+
+pip install -r requirements.txt
+```
+
+### 3. Start the Flask server
+
+```powershell
+python app.py
+```
+
+The backend runs at:
+
+`http://127.0.0.1:5000`
+
+### 4. Start the frontend
+
+Open another terminal:
+
+```powershell
+cd frontend
+
+py -m http.server 5500
+```
+
+Open the application in your browser:
+
+`http://127.0.0.1:5500/CyberReport.html`
+
+Keep both servers running while using the application.
+
+## API Endpoints
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/api/health` | Backend health check |
+| GET | `/api/incidents` | Retrieve all incidents |
+| POST | `/api/incidents` | Create an incident |
+| GET | `/api/incidents/<id>` | Retrieve an incident |
+| PUT | `/api/incidents/<id>` | Update an incident |
+| DELETE | `/api/incidents/<id>` | Delete an incident |
+| GET | `/api/incidents/<id>/notes` | Retrieve investigation notes |
+| POST | `/api/incidents/<id>/notes` | Add investigation notes |
+| GET | `/api/incidents/<id>/evidence` | Retrieve evidence |
+| POST | `/api/incidents/<id>/evidence` | Upload evidence |
+| GET | `/api/incidents/<id>/audit` | Retrieve audit history |
+| GET | `/api/incidents/<id>/timeline` | Retrieve investigation timeline |
+
+## Severity Calculation
+
+Incident severity is calculated using:
+
+**Risk Score = Impact × Urgency**
+
+| Risk Score | Severity |
+|---|---|
+| 1–2 | Low |
+| 3–5 | Medium |
+| 6–11 | High |
+| 12–16 | Critical |
+
+## Security Considerations
+
+- Input validation for incident information.
+- File-extension restrictions for evidence uploads.
+- Maximum evidence upload size of 10 MB.
+- Parameterized SQL queries.
+- Separation of frontend and backend.
+- Audit logging for incident activities.
+
+## Future Enhancements
+
+- User authentication and role-based access control.
+- Advanced threat intelligence integration.
+- Automated incident notifications.
+- More detailed investigation workflows.
+- Enhanced reporting and analytics.
+
+## Academic Project
+
+**Project:** CyberReport – Cybersecurity Incident Management System  
+**Group:** 11  
+**Institution:** Thakur College of Engineering and Technology (TCET)
+
+Developed for academic and educational purposes.</WritingBlock>
+
+**One documentation note:** Your README describes the current project functionality, not a claim that every future enhancement is already implemented.
+
+## 6. Check what will be uploaded
+
+From the project root:
+
+```powershell
+cd C:\Users\lagad\CyberReport
+git status
+```
+
+You should see files such as:
+
+- `backend/app.py`
+- `backend/requirements.txt`
+- `frontend/CyberReport.html`
+- `README.md`
+- `.gitignore`
+
+You should NOT see:
+
+- `backend/venv/`
+- `backend/cyberreport.db`
+- `frontend/node_modules/`
+- Actual uploaded evidence files.
+
+If the database or other ignored files were already tracked by Git, `.gitignore` alone will not untrack them. We can handle that before pushing.
+
+## 7. Create a GitHub repository
+
+<AsyncImage query="GitHub create a new repository page repository name description public private initialize README interface" aspectRatio="16:9" width="100%" maxHeight={220} fit="contain"/>
+
+1. Open [GitHub](https://github.com/).
+2. Sign in.
+3. Click the `+` icon → **New repository**.
+4. Enter these details:
+
+<box border radius="lg" padding={3} gap={3}>
+  **Repository configuration**
+
+  <text color="secondary" size="xs">Repository name</text>
+  <row align="center">
+    <title size="lg">CyberReport</title>
+    <spacer/>
+    <button size="sm" variant="outline" onClick={() => GenUI.copy("CyberReport")}>
+      <icon name="copy" size="xs"/> Copy
+    </button>
+  </row>
+  <divider color="subtle"/>
+  **Description**
+
+  Cybersecurity Incident Management System using Flask, SQLite and HTML/CSS/JavaScript.
+
+  **Visibility**
+
+  <badge color="success">Recommended: Public</badge>
+
+  Public is useful for showcasing your college project and portfolio. Choose Private if you don't have permission to publish your group's code.
+
+  **Initialize repository**
+
+  - Add a README: OFF
+  - Add .gitignore: None
+  - Choose a license: None
+
+  <text color="secondary" size="xs">We already created README.md and .gitignore locally.</text>
+</box>
+
+5. Click **Create repository**.
+
+GitHub will show you a repository URL similar to:
+
+```text
+https://github.com/YOUR_USERNAME/CyberReport.git
+```
+
+## 8. Push your project to GitHub
+
+Return to PowerShell:
+
+```powershell
+cd C:\Users\lagad\CyberReport
+```
+
+First, check whether any sensitive or unnecessary files are already tracked:
+
+```powershell
+git ls-files backend/cyberreport.db backend/venv frontend/node_modules
+```
+
+If this displays any paths, untrack those paths before proceeding. For example:
+
+```powershell
+git rm --cached backend/cyberreport.db
+```
+
+For tracked folders, use `git rm -r --cached` with the exact folder path. This preserves the local files.
+
+Now stage your project:
+
+```powershell
+git add .
+```
+
+Review the staged files:
+
+```powershell
+git status
+```
+
+If everything looks correct:
+
+```powershell
+git commit -m "Initial commit: CyberReport incident management system"
+```
+
+Set your main branch:
+
+```powershell
+git branch -M main
+```
+
+Connect your GitHub repository (replace the URL with your actual URL):
+
+```powershell
+git remote add origin https://github.com/YOUR_USERNAME/CyberReport.git
+```
+
+If `origin` already exists, use `git remote set-url origin` followed by your repository URL instead.
+
+Finally:
+
+```powershell
+git push -u origin main
+```
+
+GitHub may ask you to authenticate through your browser.
+
+<badge color="success">Push complete</badge> Your files should now appear in your GitHub repository.
+
+## 9. Your everyday Git workflow
+
+Whenever you make changes to CyberReport, use these commands:
+
+<box border radius="lg" padding={3} gap={3}>
+  **Your standard workflow**
+
+  <list connector="solid" marker="number" gap={2}>
+    <list-item>
+      **Check changed files**
+
+      ```powershell
+      git status
+      ```
+    </list-item>
+    <list-item>
+      **Stage changes**
+
+      ```powershell
+      git add .
+      ```
+    </list-item>
+    <list-item>
+      **Commit changes**
+
+      ```powershell
+      git commit -m "Add incident reporting feature"
+      ```
+    </list-item>
+    <list-item>
+      **Push to GitHub**
+
+      ```powershell
+      git push
+      ```
+    </list-item>
+  </list>
+</box>
+
+Useful commit message examples:
+
+| Work completed | Commit message |
+|---|---|
+| Dashboard improvements | `Improve dashboard analytics` |
+| Evidence upload | `Implement evidence upload` |
+| Investigation timeline | `Add investigation timeline` |
+| CSV reporting | `Add CSV export functionality` |
+| PDF reporting | `Add PDF report generation` |
+| Validation | `Improve input validation` |
+| Bug fixes | `Fix incident API errors` |
+
+## 10. Recommended GitHub repository presentation
+
+Once pushed, improve your repository with:
+
+- A professional README.
+- Screenshots of the dashboard and incident details.
+- A project description and feature list.
+- A clear folder structure.
+- Meaningful commit history.
+- A license only if your group agrees on the licensing terms.
+
+You can add screenshots under:
+
+```text
+CyberReport/
+└── docs/
+    └── screenshots/
+        ├── dashboard.png
+        ├── incident-history.png
+        └── investigation-timeline.png
+```
+
+Do not include real incident evidence or sensitive information in screenshots.
+
+---
+
+## Let's complete your GitHub setup
+
+First, run these three commands and share the output:
+
+```powershell
+git --version
+```
+
+```powershell
+cd C:\Users\lagad\CyberReport
+git status
+```
+
+```powershell
+git remote -v
+```
+
+I'll use the results to guide you through the correct initialization or existing-repository setup without accidentally overwriting your Git history.
+# Local databases
+*.db
+*.sqlite
+*.sqlite3
+
+# Uploaded evidence
+backend/uploads/
+!backend/uploads/evidence/
+backend/uploads/evidence/*
+!backend/uploads/evidence/.gitkeep
+
+# Backup files
+*_backup.py

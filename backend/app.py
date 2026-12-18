@@ -1,12 +1,20 @@
-
+﻿
 import os
 import re
 import sqlite3
+import uuid
 from pathlib import Path
 from datetime import datetime
 
-from flask import Flask, jsonify, request
+from flask import (
+    Flask,
+    jsonify,
+    request,
+    send_from_directory
+)
 from flask_cors import CORS
+from werkzeug.utils import secure_filename
+
 
 # --------------------------------------------------
 # APPLICATION CONFIGURATION
@@ -14,15 +22,24 @@ from flask_cors import CORS
 
 app = Flask(__name__)
 
-CORS(app, resources={r"/api/*": {"origins": [
-    "http://localhost:5500",
-    "http://127.0.0.1:5500",
-    "http://localhost:5173",
-    "http://127.0.0.1:5173"
-]}})
+CORS(app, resources={
+    r"/api/*": {
+        "origins": [
+            "http://localhost:5500",
+            "http://127.0.0.1:5500",
+            "http://localhost:5173",
+            "http://127.0.0.1:5173"
+        ]
+    }
+})
 
 BASE_DIR = Path(__file__).resolve().parent
 DB = BASE_DIR / "cyberreport.db"
+
+UPLOAD_DIR = BASE_DIR / "uploads" / "evidence"
+MAX_FILE_SIZE = 10 * 1024 * 1024
+
+app.config["MAX_CONTENT_LENGTH"] = MAX_FILE_SIZE
 
 ALLOWED_EVIDENCE = {
     "png", "jpg", "jpeg", "log", "txt", "pcap", "pcapng"
@@ -84,6 +101,7 @@ def init():
             evidence_name TEXT NOT NULL,
             description TEXT,
             created_at TEXT,
+            stored_filename TEXT,
             FOREIGN KEY(incident_id)
                 REFERENCES incidents(id)
         );
@@ -107,6 +125,21 @@ def init():
         CREATE INDEX IF NOT EXISTS idx_audit_incident
         ON audit_log(incident_id);
         """)
+
+        UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+
+        columns = {
+            row["name"]
+            for row in c.execute(
+                "PRAGMA table_info(evidence)"
+            ).fetchall()
+        }
+
+        if "stored_filename" not in columns:
+            c.execute("""
+                ALTER TABLE evidence
+                ADD COLUMN stored_filename TEXT
+            """)
 
 
 # --------------------------------------------------
@@ -144,7 +177,12 @@ def audit(c, incident_id, actor, change):
         INSERT INTO audit_log
         (incident_id, actor, change, created_at)
         VALUES (?, ?, ?, ?)
-    """, (incident_id, actor or "Analyst", change, now()))
+    """, (
+        incident_id,
+        actor or "Analyst",
+        change,
+        now()
+    ))
 
 
 def incident_exists(c, incident_id):
@@ -159,8 +197,28 @@ def error(message, code):
 
 
 # --------------------------------------------------
-# HEALTH CHECK
+# ERROR HANDLERS
 # --------------------------------------------------
+
+@app.errorhandler(413)
+def file_too_large(err):
+    return jsonify({
+        "error": "File exceeds the 10 MB upload limit"
+    }), 413
+
+
+# --------------------------------------------------
+# HOME AND HEALTH CHECK
+# --------------------------------------------------
+
+@app.get("/")
+def home():
+    return jsonify({
+        "application": "CyberReport",
+        "status": "running",
+        "message": "CyberReport API is working"
+    })
+
 
 @app.get("/api/health")
 def health():
@@ -205,7 +263,10 @@ def create_incident():
         return error("Title cannot exceed 150 characters", 400)
 
     if not valid_score(impact) or not valid_score(urgency):
-        return error("Impact and urgency must be integers from 1 to 4", 400)
+        return error(
+            "Impact and urgency must be integers from 1 to 4",
+            400
+        )
 
     if incident_type not in ALLOWED_TYPES:
         return error("Invalid incident type", 400)
@@ -222,14 +283,23 @@ def create_incident():
              urgency, severity, status, created_at)
             VALUES (?, ?, ?, ?, ?, ?, 'Open', ?)
         """, (
-            title.strip(), incident_type, description,
-            impact, urgency, result, now()
+            title.strip(),
+            incident_type,
+            description,
+            impact,
+            urgency,
+            result,
+            now()
         ))
 
         incident_id = cur.lastrowid
 
-        audit(c, incident_id, data.get("actor"),
-              "Incident created")
+        audit(
+            c,
+            incident_id,
+            data.get("actor"),
+            "Incident created"
+        )
 
     return jsonify({
         "message": "Incident created successfully",
@@ -274,13 +344,22 @@ def update_incident(iid):
         if len(new["title"].strip()) > 150:
             return error("Title cannot exceed 150 characters", 400)
 
-        if not valid_score(new["impact"]) or not valid_score(new["urgency"]):
-            return error("Impact and urgency must be integers from 1 to 4", 400)
+        if (
+            not valid_score(new["impact"])
+            or not valid_score(new["urgency"])
+        ):
+            return error(
+                "Impact and urgency must be integers from 1 to 4",
+                400
+            )
 
         if new["status"] not in ALLOWED_STATUSES:
             return error("Invalid incident status", 400)
 
-        new_severity = severity(new["impact"], new["urgency"])
+        new_severity = severity(
+            new["impact"],
+            new["urgency"]
+        )
 
         changes = []
 
@@ -305,8 +384,12 @@ def update_incident(iid):
         ))
 
         if changes:
-            audit(c, iid, data.get("actor"),
-                  "; ".join(changes))
+            audit(
+                c,
+                iid,
+                data.get("actor"),
+                "; ".join(changes)
+            )
 
     return jsonify({
         "message": "Incident updated successfully",
@@ -316,11 +399,24 @@ def update_incident(iid):
 
 @app.delete("/api/incidents/<int:iid>")
 def delete_incident(iid):
+    stored_files = []
+
     with db() as c:
         if not incident_exists(c, iid):
             return error("Incident not found", 404)
 
-        # Delete related records first.
+        rows = c.execute("""
+            SELECT stored_filename
+            FROM evidence
+            WHERE incident_id = ?
+        """, (iid,)).fetchall()
+
+        stored_files = [
+            row["stored_filename"]
+            for row in rows
+            if row["stored_filename"]
+        ]
+
         for table in ("investigations", "evidence", "audit_log"):
             c.execute(
                 f"DELETE FROM {table} WHERE incident_id = ?",
@@ -332,7 +428,13 @@ def delete_incident(iid):
             (iid,)
         )
 
-    return jsonify({"message": "Incident deleted successfully"})
+    for filename in stored_files:
+        file_path = UPLOAD_DIR / filename
+        file_path.unlink(missing_ok=True)
+
+    return jsonify({
+        "message": "Incident deleted successfully"
+    })
 
 
 # --------------------------------------------------
@@ -378,7 +480,12 @@ def add_note(iid):
             INSERT INTO investigations
             (incident_id, notes, investigator, created_at)
             VALUES (?, ?, ?, ?)
-        """, (iid, notes.strip(), actor, now()))
+        """, (
+            iid,
+            notes.strip(),
+            actor,
+            now()
+        ))
 
         audit(c, iid, actor, "Investigation note added")
 
@@ -389,7 +496,7 @@ def add_note(iid):
 
 
 # --------------------------------------------------
-# EVIDENCE METADATA
+# EVIDENCE MANAGEMENT
 # --------------------------------------------------
 
 @app.get("/api/incidents/<int:iid>/evidence")
@@ -404,54 +511,122 @@ def get_evidence(iid):
             ORDER BY id DESC
         """, (iid,)).fetchall()
 
-    return jsonify([dict(row) for row in rows])
+    results = []
+
+    for row in rows:
+        item = dict(row)
+
+        item["download_url"] = (
+            f"/api/incidents/{iid}/evidence/{item['id']}/download"
+            if item["stored_filename"] else None
+        )
+
+        item.pop("stored_filename", None)
+        results.append(item)
+
+    return jsonify(results)
 
 
 @app.post("/api/incidents/<int:iid>/evidence")
 def add_evidence(iid):
-    data = get_json()
+    uploaded_file = request.files.get("file")
+    description = request.form.get("description", "").strip()
+    actor_name = (
+        request.form.get("actor", "Analyst").strip() or "Analyst"
+    )
 
-    if not data:
-        return error("Invalid JSON request", 400)
+    if uploaded_file is None or not uploaded_file.filename:
+        return error("Please select an evidence file", 400)
 
-    name = data.get("name", "")
-    description = data.get("description", "")
+    if len(description) > 1000:
+        return error("Description cannot exceed 1000 characters", 400)
 
-    if not isinstance(name, str):
+    original_name = secure_filename(uploaded_file.filename)
+
+    if not original_name or len(original_name) > 120:
         return error("Invalid evidence filename", 400)
 
-    if not isinstance(description, str) or len(description) > 1000:
-        return error("Invalid evidence description", 400)
+    extension = Path(original_name).suffix.lower()
 
-    if not re.fullmatch(
-        r"[\w.-]{1,80}",
-        name,
-        flags=re.ASCII
-    ):
-        return error("Invalid evidence filename", 400)
-
-    extension = name.rsplit(".", 1)[-1].lower()
-
-    if "." not in name or extension not in ALLOWED_EVIDENCE:
+    if not extension or extension[1:] not in ALLOWED_EVIDENCE:
         return error("Evidence file type not allowed", 400)
 
     with db() as c:
         if not incident_exists(c, iid):
             return error("Incident not found", 404)
 
-        cur = c.execute("""
-            INSERT INTO evidence
-            (incident_id, evidence_name, description, created_at)
-            VALUES (?, ?, ?, ?)
-        """, (iid, name, description, now()))
+    stored_filename = f"{uuid.uuid4().hex}{extension}"
+    file_path = UPLOAD_DIR / stored_filename
 
-        audit(c, iid, data.get("actor"),
-              f"Evidence added: {name}")
+    try:
+        uploaded_file.save(file_path)
+        file_size = file_path.stat().st_size
 
-    return jsonify({
-        "message": "Evidence metadata added",
-        "id": cur.lastrowid
-    }), 201
+        if file_size == 0:
+            file_path.unlink(missing_ok=True)
+            return error("Empty files cannot be uploaded", 400)
+
+        if file_size > MAX_FILE_SIZE:
+            file_path.unlink(missing_ok=True)
+            return error("File exceeds the 10 MB upload limit", 413)
+
+        with db() as c:
+            if not incident_exists(c, iid):
+                file_path.unlink(missing_ok=True)
+                return error("Incident not found", 404)
+
+            cur = c.execute("""
+                INSERT INTO evidence
+                (incident_id, evidence_name, description,
+                 created_at, stored_filename)
+                VALUES (?, ?, ?, ?, ?)
+            """, (
+                iid,
+                original_name,
+                description,
+                now(),
+                stored_filename
+            ))
+
+            audit(
+                c,
+                iid,
+                actor_name,
+                f"Evidence uploaded: {original_name}"
+            )
+
+        return jsonify({
+            "message": "Evidence file uploaded successfully",
+            "id": cur.lastrowid,
+            "evidence_name": original_name
+        }), 201
+
+    except Exception as exc:
+        file_path.unlink(missing_ok=True)
+        return error(
+            f"Failed to save evidence file: {exc}",
+            500
+        )
+
+
+@app.get("/api/incidents/<int:iid>/evidence/<int:eid>/download")
+def download_evidence(iid, eid):
+    with db() as c:
+        row = c.execute("""
+            SELECT evidence_name, stored_filename
+            FROM evidence
+            WHERE id = ? AND incident_id = ?
+        """, (eid, iid)).fetchone()
+
+    if not row or not row["stored_filename"]:
+        return error("Evidence file not found", 404)
+
+    return send_from_directory(
+        UPLOAD_DIR,
+        row["stored_filename"],
+        as_attachment=True,
+        download_name=row["evidence_name"]
+    )
 
 
 # --------------------------------------------------
@@ -474,11 +649,62 @@ def get_audit(iid):
 
 
 # --------------------------------------------------
+# INVESTIGATION TIMELINE
+# --------------------------------------------------
+
+@app.get("/api/incidents/<int:iid>/timeline")
+def get_incident_timeline(iid):
+    with db() as c:
+        if not incident_exists(c, iid):
+            return error("Incident not found", 404)
+
+        timeline = []
+
+        audit_rows = c.execute("""
+            SELECT actor, change, created_at
+            FROM audit_log
+            WHERE incident_id = ?
+        """, (iid,)).fetchall()
+
+        for row in audit_rows:
+            timeline.append({
+                "event_type": "audit",
+                "title": "Incident activity",
+                "description": row["change"],
+                "actor": row["actor"],
+                "created_at": row["created_at"]
+            })
+
+        note_rows = c.execute("""
+            SELECT investigator, notes, created_at
+            FROM investigations
+            WHERE incident_id = ?
+        """, (iid,)).fetchall()
+
+        for row in note_rows:
+            timeline.append({
+                "event_type": "note",
+                "title": "Investigation note",
+                "description": row["notes"],
+                "actor": row["investigator"],
+                "created_at": row["created_at"]
+            })
+
+        timeline.sort(
+            key=lambda event: event["created_at"] or "",
+            reverse=True
+        )
+
+        return jsonify(timeline)
+
+
+# --------------------------------------------------
 # APPLICATION START
 # --------------------------------------------------
 
 if __name__ == "__main__":
     init()
+
     app.run(
         host="127.0.0.1",
         port=5000,
