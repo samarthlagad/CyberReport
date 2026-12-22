@@ -1,1189 +1,1658 @@
+
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <title>CyberReport</title>
-    <meta
-      name="claude:search"
-      content="CyberReport is a small cybersecurity incident management tool. People register incidents with impact and urgency, see an automatic severity, filter the list, add investigation notes, update status and print a report. Similar to a basic ticketing or SIEM case tracker."
-    />
-    <meta
-      name="viewport"
-      content="width=device-width, initial-scale=1, viewport-fit=cover"
-    />
+<head>
+  <meta charset="utf-8">
+  <title>CyberReport</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 
-    <style>
-      :root {
-        --bg: #f6f7f9;
-        --card: #fff;
-        --tx: #1c2430;
-        --mut: #667085;
-        --bd: #dde1e7;
-        --ac: #2457d6;
-        --Low: #2e9e5b;
-        --Medium: #c98a00;
-        --High: #e0661a;
-        --Critical: #d12f3a;
-        box-sizing: border-box;
-        padding-top: env(safe-area-inset-top, 0px);
-        padding-bottom: env(safe-area-inset-bottom, 0px);
+  <meta name="description" content="CyberReport cybersecurity incident management and threat intelligence system.">
+
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --card: #fff;
+      --tx: #1c2430;
+      --mut: #667085;
+      --bd: #dde1e7;
+      --ac: #2457d6;
+      --Low: #2e9e5b;
+      --Medium: #c98a00;
+      --High: #e0661a;
+      --Critical: #d12f3a;
+      box-sizing: border-box;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg: #12161c;
+        --card: #1b212b;
+        --tx: #e8ecf2;
+        --mut: #9aa4b2;
+        --bd: #2d3643;
+        --ac: #6b93ff;
       }
+    }
 
-      @media (prefers-color-scheme: dark) {
-        :root:not([data-theme="light"]) {
-          --bg: #12161c;
-          --card: #1b212b;
-          --tx: #e8ecf2;
-          --mut: #9aa4b2;
-          --bd: #2d3643;
-          --ac: #6b93ff;
-        }
-      }
+    * {
+      box-sizing: border-box;
+    }
 
-      * {
-        box-sizing: border-box;
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--tx);
+      font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+
+    main {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+
+    h1 {
+      font-size: 22px;
+      margin: 0 0 12px;
+    }
+
+    h2 {
+      font-size: 16px;
+      margin: 0 0 10px;
+    }
+
+    h3 {
+      font-size: 15px;
+      margin: 0 0 10px;
+    }
+
+    .analytics-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 14px;
+    }
+
+    .analytics-box {
+      border: 1px solid var(--bd);
+      border-radius: 8px;
+      padding: 12px;
+      min-width: 0;
+    }
+
+    .analytics-box h3 {
+      font-size: 14px;
+      margin: 0 0 14px;
+    }
+
+    .chart-row {
+      margin-bottom: 13px;
+    }
+
+    .chart-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      margin-bottom: 5px;
+    }
+
+    .chart-track {
+      height: 10px;
+      background: var(--bg);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .chart-fill {
+      height: 100%;
+      border-radius: 10px;
+      transition: width 0.3s ease;
+    }
+
+    .chart-empty {
+      color: var(--mut);
+      font-size: 13px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--bd);
+      border-radius: 10px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .stats div {
+      background: var(--card);
+      border: 1px solid var(--bd);
+      border-radius: 10px;
+      padding: 10px;
+    }
+
+    .stats b {
+      display: block;
+      font-size: 24px;
+    }
+
+    .stats span {
+      color: var(--mut);
+      font-size: 13px;
+    }
+
+    form,
+    .row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 10px;
+    }
+
+    .wide {
+      grid-column: 1 / -1;
+    }
+
+    label {
+      font-size: 13px;
+      color: var(--mut);
+      display: block;
+    }
+
+    input,
+    select,
+    textarea,
+    button {
+      width: 100%;
+      font: inherit;
+      padding: 8px;
+      border: 1px solid var(--bd);
+      border-radius: 6px;
+      background: var(--bg);
+      color: var(--tx);
+    }
+
+    button {
+      background: var(--ac);
+      color: #fff;
+      border: 0;
+      cursor: pointer;
+      width: auto;
+      padding: 8px 14px;
+    }
+
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    button.sec {
+      background: var(--bg);
+      color: var(--tx);
+      border: 1px solid var(--bd);
+    }
+
+    .tw {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 560px;
+    }
+
+    th,
+    td {
+      text-align: left;
+      padding: 8px;
+      border-bottom: 1px solid var(--bd);
+    }
+
+    tr.i {
+      cursor: pointer;
+    }
+
+    tr.i:hover {
+      background: var(--bg);
+    }
+
+    .b {
+      color: #fff;
+      border-radius: 99px;
+      padding: 1px 10px;
+      font-size: 12px;
+    }
+
+    .note {
+      border-left: 3px solid var(--ac);
+      padding: 4px 10px;
+      margin: 6px 0;
+      background: var(--bg);
+      overflow-wrap: anywhere;
+    }
+
+    #rep {
+      white-space: pre-wrap;
+      font-family: ui-monospace, Menlo, monospace;
+      font-size: 13px;
+    }
+
+    .auth-card {
+      max-width: 420px;
+      margin: 50px auto;
+    }
+
+    .auth-card h2 {
+      margin-bottom: 16px;
+    }
+
+    .auth-card form {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+
+    .auth-error {
+      color: var(--Critical);
+      font-size: 13px;
+    }
+
+    .user-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+
+    .user-info {
+      color: var(--mut);
+      font-size: 13px;
+    }
+
+    /* Threat Intelligence */
+
+    .ti-panel {
+      border: 1px solid var(--bd);
+      border-radius: 8px;
+      padding: 12px;
+      margin-top: 18px;
+    }
+
+    .ti-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+    }
+
+    .ti-result {
+      background: var(--bg);
+      border: 1px solid var(--bd);
+      border-radius: 8px;
+      padding: 12px;
+      margin-top: 10px;
+      overflow-wrap: anywhere;
+    }
+
+    .ti-result p {
+      margin: 5px 0;
+    }
+
+    .ti-status {
+      font-size: 13px;
+      color: var(--mut);
+      margin-top: 8px;
+    }
+
+    .ti-metric {
+      font-size: 22px;
+      font-weight: 700;
+    }
+
+    .ti-warning {
+      color: var(--Critical);
+    }
+
+    @media print {
+      @page {
+        size: A4;
+        margin: 18mm;
       }
 
       body {
+        background: white;
+        color: black;
+      }
+
+      body * {
+        visibility: hidden;
+      }
+
+      #repc,
+      #repc * {
+        visibility: visible;
+      }
+
+      #repc {
+        display: block !important;
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        border: none;
+        box-shadow: none;
+        background: white;
+        color: black;
+        padding: 0;
         margin: 0;
-        background: var(--bg);
-        color: var(--tx);
-        font:
-          15px/1.5 system-ui,
-          -apple-system,
-          "Segoe UI",
-          sans-serif;
-      }
-
-      main {
-        max-width: 980px;
-        margin: 0 auto;
-        padding: 16px;
-      }
-
-      h1 {
-        font-size: 22px;
-        margin: 0 0 12px;
-      }
-
-      h2 {
-        font-size: 16px;
-        margin: 0 0 10px;
-      }
-
-      .analytics-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-        gap: 14px;
-      }
-
-      .analytics-box {
-        border: 1px solid var(--bd);
-        border-radius: 8px;
-        padding: 12px;
-        min-width: 0;
-      }
-
-      .analytics-box h3 {
-        font-size: 14px;
-        margin: 0 0 14px;
-      }
-
-      .chart-row {
-        margin-bottom: 13px;
-      }
-
-      .chart-label {
-        display: flex;
-        justify-content: space-between;
-        font-size: 13px;
-        margin-bottom: 5px;
-      }
-
-      .chart-track {
-        height: 10px;
-        background: var(--bg);
-        border-radius: 10px;
-        overflow: hidden;
-      }
-
-      .chart-fill {
-        height: 100%;
-        border-radius: 10px;
-        transition: width 0.3s ease;
-      }
-
-      .chart-empty {
-        color: var(--mut);
-        font-size: 13px;
-      }
-
-      .card {
-        background: var(--card);
-        border: 1px solid var(--bd);
-        border-radius: 10px;
-        padding: 14px;
-        margin-bottom: 14px;
-      }
-
-      .stats {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-        gap: 10px;
-        margin-bottom: 14px;
-      }
-
-      .stats div {
-        background: var(--card);
-        border: 1px solid var(--bd);
-        border-radius: 10px;
-        padding: 10px;
-      }
-
-      .stats b {
-        display: block;
-        font-size: 24px;
-      }
-
-      .stats span {
-        color: var(--mut);
-        font-size: 13px;
-      }
-
-      form,
-      .row {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-        gap: 10px;
-      }
-
-      .wide {
-        grid-column: 1/-1;
-      }
-
-      label {
-        font-size: 13px;
-        color: var(--mut);
-        display: block;
-      }
-
-      input,
-      select,
-      textarea,
-      button {
-        width: 100%;
-        font: inherit;
-        padding: 8px;
-        border: 1px solid var(--bd);
-        border-radius: 6px;
-        background: var(--bg);
-        color: var(--tx);
-      }
-
-      button {
-        background: var(--ac);
-        color: #fff;
-        border: 0;
-        cursor: pointer;
-        width: auto;
-        padding: 8px 14px;
-      }
-
-      button.sec {
-        background: var(--bg);
-        color: var(--tx);
-        border: 1px solid var(--bd);
-      }
-
-      .tw {
-        overflow-x: auto;
-      }
-
-      table {
-        width: 100%;
-        border-collapse: collapse;
-        min-width: 560px;
-      }
-
-      th,
-      td {
-        text-align: left;
-        padding: 8px;
-        border-bottom: 1px solid var(--bd);
-      }
-
-      tr.i {
-        cursor: pointer;
-      }
-
-      tr.i:hover {
-        background: var(--bg);
-      }
-
-      .b {
-        color: #fff;
-        border-radius: 99px;
-        padding: 1px 10px;
-        font-size: 12px;
-      }
-
-      .note {
-        border-left: 3px solid var(--ac);
-        padding: 4px 10px;
-        margin: 6px 0;
-        background: var(--bg);
       }
 
       #rep {
+        position: static;
         white-space: pre-wrap;
-        font-family: ui-monospace, Menlo, monospace;
-        font-size: 13px;
+        overflow-wrap: anywhere;
+        font-family: "Courier New", monospace;
+        font-size: 11px;
+        line-height: 1.6;
+        color: black;
       }
 
-      @media print {
-        @page {
-          size: A4;
-          margin: 18mm;
-        }
-
-        body {
-          background: white;
-          color: black;
-        }
-
-        body * {
-          visibility: hidden;
-        }
-
-        #repc,
-        #repc * {
-          visibility: visible;
-        }
-
-        #repc {
-          display: block !important;
-          position: absolute;
-          left: 0;
-          top: 0;
-          width: 100%;
-          border: none;
-          box-shadow: none;
-          background: white;
-          color: black;
-          padding: 0;
-          margin: 0;
-        }
-
-        #rep {
-          position: static;
-          white-space: pre-wrap;
-          overflow-wrap: anywhere;
-          font-family: "Courier New", monospace;
-          font-size: 11px;
-          line-height: 1.6;
-          color: black;
-        }
-
-        #repc button,
-        #repc small {
-          display: none !important;
-        }
+      #repc button,
+      #repc small {
+        display: none !important;
       }
-    </style>
-  </head>
+    }
+  </style>
+</head>
 
-  <body>
-    <main>
-      <h1>🛡️ CyberReport</h1>
+<body>
+<main>
+  <h1>🛡️ CyberReport</h1>
 
-      <div class="stats" id="stats"></div>
+  <!-- Login -->
+  <div class="card auth-card" id="loginCard">
+    <h2>Sign in to CyberReport</h2>
 
-      <div class="card">
-        <h2>Incident Analytics</h2>
+    <form id="loginForm">
+      <div>
+        <label for="loginUsername">Username</label>
+        <input id="loginUsername" autocomplete="username" required>
+      </div>
 
-        <div class="analytics-grid">
-          <div class="analytics-box">
-            <h3>Severity Distribution</h3>
-            <div id="severityChart"></div>
-          </div>
+      <div>
+        <label for="loginPassword">Password</label>
+        <input id="loginPassword" type="password"
+          autocomplete="current-password" required>
+      </div>
 
-          <div class="analytics-box">
-            <h3>Incident Status</h3>
-            <div id="statusChart"></div>
-          </div>
+      <button type="submit" id="loginButton">Sign in</button>
+      <p id="loginError" class="auth-error" hidden></p>
+    </form>
+  </div>
 
-          <div class="analytics-box">
-            <h3>Incident Types</h3>
-            <div id="typeChart"></div>
-          </div>
+  <!-- Dashboard -->
+  <div id="appContent" hidden>
 
-          <div class="analytics-box">
-            <h3>Monthly Incident Trend</h3>
-            <div id="monthlyChart"></div>
-          </div>
+    <div class="user-bar">
+      <div class="user-info" id="userInfo"></div>
+      <button class="sec" id="logoutButton" type="button">Logout</button>
+    </div>
+
+    <div class="stats" id="stats"></div>
+
+    <!-- Analytics -->
+    <div class="card">
+      <h2>Incident Analytics</h2>
+
+      <div class="analytics-grid">
+        <div class="analytics-box">
+          <h3>Severity Distribution</h3>
+          <div id="severityChart"></div>
+        </div>
+
+        <div class="analytics-box">
+          <h3>Incident Status</h3>
+          <div id="statusChart"></div>
+        </div>
+
+        <div class="analytics-box">
+          <h3>Incident Types</h3>
+          <div id="typeChart"></div>
+        </div>
+
+        <div class="analytics-box">
+          <h3>Monthly Incident Trend</h3>
+          <div id="monthlyChart"></div>
         </div>
       </div>
+    </div>
 
-      <div class="card">
-        <h2>Register incident</h2>
+    <!-- Register incident -->
+    <div class="card" id="registerCard">
+      <h2>Register incident</h2>
 
-        <form id="f">
-          <div class="wide">
-            <label>Title</label>
-            <input id="t" required />
-          </div>
+      <form id="f">
+        <div class="wide">
+          <label for="t">Title</label>
+          <input id="t" required>
+        </div>
 
-          <div>
-            <label>Type</label>
-            <select id="ty">
-              <option>Phishing</option>
-              <option>Malware</option>
-              <option>Ransomware</option>
-              <option>DDoS</option>
-              <option>Data breach</option>
-              <option>Other</option>
-            </select>
-          </div>
-
-          <div>
-            <label>Impact (1–4)</label>
-            <select id="im">
-              <option>1</option>
-              <option>2</option>
-              <option selected>3</option>
-              <option>4</option>
-            </select>
-          </div>
-
-          <div>
-            <label>Urgency (1–4)</label>
-            <select id="ur">
-              <option>1</option>
-              <option>2</option>
-              <option selected>3</option>
-              <option>4</option>
-            </select>
-          </div>
-
-          <div>
-            <label>Severity (auto)</label>
-            <input id="sv" readonly />
-          </div>
-
-          <div class="wide">
-            <label>Description</label>
-            <textarea id="d" rows="2"></textarea>
-          </div>
-
-          <div>
-            <button>Add incident</button>
-          </div>
-        </form>
-      </div>
-
-      <div class="card">
-        <h2>Incident history</h2>
-
-        <p>
-          <button class="sec" onclick="exportCSV()">
-            Export all incidents to CSV
-          </button>
-        </p>
-
-        <div class="row" style="margin-bottom: 10px">
-          <input id="q" placeholder="Search title or ID" />
-
-          <select id="fs">
-            <option value="">All severities</option>
-            <option>Low</option>
-            <option>Medium</option>
-            <option>High</option>
-            <option>Critical</option>
-          </select>
-
-          <select id="ft">
-            <option value="">All statuses</option>
-            <option>Open</option>
-            <option>Investigating</option>
-            <option>Resolved</option>
+        <div>
+          <label for="ty">Type</label>
+          <select id="ty">
+            <option>Phishing</option>
+            <option>Malware</option>
+            <option>Ransomware</option>
+            <option>DDoS</option>
+            <option>Data breach</option>
+            <option>Other</option>
           </select>
         </div>
 
-        <div class="tw">
-          <table>
-            <thead>
-              <tr>
-                <th>ID</th>
-                <th>Title</th>
-                <th>Type</th>
-                <th>Severity</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-
-            <tbody id="tb"></tbody>
-          </table>
+        <div>
+          <label for="im">Impact (1–4)</label>
+          <select id="im">
+            <option>1</option>
+            <option>2</option>
+            <option selected>3</option>
+            <option>4</option>
+          </select>
         </div>
+
+        <div>
+          <label for="ur">Urgency (1–4)</label>
+          <select id="ur">
+            <option>1</option>
+            <option>2</option>
+            <option selected>3</option>
+            <option>4</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="sv">Severity (auto)</label>
+          <input id="sv" readonly>
+        </div>
+
+        <div class="wide">
+          <label for="d">Description</label>
+          <textarea id="d" rows="2"></textarea>
+        </div>
+
+        <div>
+          <button type="submit">Add incident</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Incident history -->
+    <div class="card">
+      <h2>Incident history</h2>
+
+      <p>
+        <button class="sec" type="button" onclick="exportCSV()">
+          Export all incidents to CSV
+        </button>
+      </p>
+
+      <div class="row" style="margin-bottom:10px">
+        <input id="q" placeholder="Search title or ID">
+
+        <select id="fs">
+          <option value="">All severities</option>
+          <option>Low</option>
+          <option>Medium</option>
+          <option>High</option>
+          <option>Critical</option>
+        </select>
+
+        <select id="ft">
+          <option value="">All statuses</option>
+          <option>Open</option>
+          <option>Investigating</option>
+          <option>Resolved</option>
+        </select>
       </div>
 
-      <div class="card" id="det" hidden></div>
-
-      <div class="card" id="repc" hidden>
-        <h2>Incident Report Preview</h2>
-
-        <div id="rep"></div>
-
-        <p>
-          <button onclick="window.print()">Export / Save as PDF</button>
-        </p>
+      <div class="tw">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Title</th>
+              <th>Type</th>
+              <th>Severity</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="tb"></tbody>
+        </table>
       </div>
-    </main>
+    </div>
 
-    <script>
-      const API_BASE = "http://127.0.0.1:5000/api";
-      const $ = (id) => document.getElementById(id);
+    <!-- Incident details -->
+    <div class="card" id="det" hidden></div>
 
-      let data = [];
-      let sel = null;
+    <!-- Report -->
+    <div class="card" id="repc" hidden>
+      <h2>Incident Report Preview</h2>
+      <div id="rep"></div>
 
-      let selDetails = {
-        notes: [],
-        ev: [],
-        log: [],
-        timeline: [],
-      };
+      <p>
+        <button type="button" onclick="window.print()">
+          Export / Save as PDF
+        </button>
+      </p>
+    </div>
 
-      const sev = (s) =>
-        s >= 12 ? "Critical" : s >= 6 ? "High" : s >= 3 ? "Medium" : "Low";
+  </div>
+</main>
 
-      const esc = (s) =>
-        String(s ?? "").replace(
-          /[&<>"]/g,
-          (c) =>
-            ({
-              "&": "&amp;",
-              "<": "&lt;",
-              ">": "&gt;",
-              '"': "&quot;",
-            })[c],
-        );
+<script>
+  const API_BASE = "http://127.0.0.1:5000/api";
+  const $ = (id) => document.getElementById(id);
 
-      const badge = (s) =>
-        `<span class="b" style="background:var(--${s})">${esc(s)}</span>`;
+  let data = [];
+  let sel = null;
 
-      async function api(endpoint, options = {}) {
-        const res = await fetch(`${API_BASE}${endpoint}`, {
-          headers: {
-            "Content-Type": "application/json",
-          },
-          ...options,
-        });
+  let selDetails = {
+    notes: [],
+    ev: [],
+    log: [],
+    timeline: []
+  };
 
-        const body = await res.json().catch(() => ({}));
+  const sev = (s) =>
+    s >= 12 ? "Critical" :
+    s >= 6 ? "High" :
+    s >= 3 ? "Medium" : "Low";
 
-        if (!res.ok) {
-          throw new Error(body.error || `HTTP ${res.status}`);
-        }
+  const esc = (s) =>
+    String(s ?? "").replace(/[&<>"]/g, (c) => ({
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;"
+    })[c]);
 
-        return body;
+  const badge = (s) =>
+    `<span class="b" style="background:var(--${s})">${esc(s)}</span>`;
+
+  let csrfToken = null;
+  let currentUser = null;
+
+  // Central API function: credentials and CSRF handling.
+  async function api(endpoint, options = {}) {
+    const method = (options.method || "GET").toUpperCase();
+    const isFormData = options.body instanceof FormData;
+
+    const headers = {
+      ...(isFormData ? {} : { "Content-Type": "application/json" }),
+      ...(options.headers || {})
+    };
+
+    if (
+      ["POST", "PUT", "PATCH", "DELETE"].includes(method) &&
+      csrfToken
+    ) {
+      headers["X-CSRF-Token"] = csrfToken;
+    }
+
+    const res = await fetch(`${API_BASE}${endpoint}`, {
+      ...options,
+      method,
+      headers,
+      credentials: "include"
+    });
+
+    const body = await res.json().catch(() => ({}));
+
+    if (res.status === 401 && endpoint !== "/auth/login") {
+      csrfToken = null;
+      currentUser = null;
+      showLogin("Your session has expired. Please sign in again.");
+    }
+
+    if (!res.ok) {
+      throw new Error(body.error || `HTTP ${res.status}`);
+    }
+
+    return body;
+  }
+
+  function showLogin(message = "") {
+    $("loginCard").hidden = false;
+    $("appContent").hidden = true;
+    $("loginError").textContent = message;
+    $("loginError").hidden = !message;
+  }
+
+  function showDashboard(user) {
+    currentUser = user;
+
+    $("loginCard").hidden = true;
+    $("appContent").hidden = false;
+
+    $("userInfo").textContent = `${user.username} · ${user.role}`;
+
+    $("registerCard").hidden = user.role === "Viewer";
+
+    render();
+    loadIncidents();
+  }
+
+  async function initAuth() {
+    try {
+      const result = await api("/auth/me");
+
+      if (!result.authenticated) {
+        showLogin();
+        return;
       }
 
-      function showError(err) {
-        console.error("CyberReport API Error:", err);
-        alert("API Error: " + err.message);
+      csrfToken = result.csrf_token;
+      showDashboard(result.user);
+
+    } catch (err) {
+      if (err.message === "Authentication required") {
+        showLogin();
+        return;
       }
 
-      function calc() {
-        $("sv").value = sev($("im").value * $("ur").value);
+      showLogin("Cannot connect to the backend. Check that Flask is running.");
+      console.error("Authentication check failed:", err);
+    }
+  }
+
+  $("loginForm").onsubmit = async (e) => {
+    e.preventDefault();
+
+    const button = $("loginButton");
+    const error = $("loginError");
+
+    button.disabled = true;
+    button.textContent = "Signing in...";
+    error.hidden = true;
+
+    try {
+      const result = await api("/auth/login", {
+        method: "POST",
+        body: JSON.stringify({
+          username: $("loginUsername").value.trim(),
+          password: $("loginPassword").value
+        })
+      });
+
+      csrfToken = result.csrf_token;
+      $("loginPassword").value = "";
+
+      showDashboard(result.user);
+
+    } catch (err) {
+      error.textContent = err.message;
+      error.hidden = false;
+
+    } finally {
+      button.disabled = false;
+      button.textContent = "Sign in";
+    }
+  };
+
+  $("logoutButton").onclick = async () => {
+    if (!confirm("Are you sure you want to log out?")) return;
+
+    try {
+      await api("/auth/logout", { method: "POST" });
+
+      csrfToken = null;
+      currentUser = null;
+      data = [];
+      sel = null;
+
+      $("det").hidden = true;
+      $("repc").hidden = true;
+
+      showLogin("You have successfully logged out.");
+
+    } catch (err) {
+      showError(err);
+    }
+  };
+
+  function canWrite() {
+    return currentUser &&
+      ["Admin", "Analyst"].includes(currentUser.role);
+  }
+
+  function isAdmin() {
+    return currentUser && currentUser.role === "Admin";
+  }
+
+  function showError(err) {
+    console.error("CyberReport API Error:", err);
+    alert("API Error: " + err.message);
+  }
+
+  function calc() {
+    $("sv").value = sev($("im").value * $("ur").value);
+  }
+
+  $("im").onchange = $("ur").onchange = calc;
+  calc();
+
+  async function loadIncidents() {
+    try {
+      data = await api("/incidents");
+      render();
+
+      if (sel) {
+        await show(sel);
       }
 
-      $("im").onchange = $("ur").onchange = calc;
+    } catch (err) {
+      console.error("Incident loading failed:", err);
+
+      if (err.message !== "Authentication required") {
+        $("tb").innerHTML = `
+          <tr>
+            <td colspan="5" style="color:var(--Critical)">
+              ${esc(err.message)}
+            </td>
+          </tr>
+        `;
+      }
+    }
+  }
+
+  $("f").onsubmit = async (e) => {
+    e.preventDefault();
+
+    if (!canWrite()) {
+      alert("You do not have permission to register incidents.");
+      return;
+    }
+
+    try {
+      await api("/incidents", {
+        method: "POST",
+        body: JSON.stringify({
+          title: $("t").value.trim(),
+          type: $("ty").value,
+          description: $("d").value.trim(),
+          impact: +$("im").value,
+          urgency: +$("ur").value,
+          actor: actor()
+        })
+      });
+
+      e.target.reset();
       calc();
+      await loadIncidents();
 
-      async function loadIncidents() {
-        try {
-          data = await api("/incidents");
+    } catch (err) {
+      showError(err);
+    }
+  };
 
-          render();
+  ["q", "fs", "ft"].forEach((id) => {
+    $(id).oninput = render;
+  });
 
-          if (sel) {
-            await show(sel);
-          }
-        } catch (err) {
-          $("tb").innerHTML =
-            `<tr><td colspan="5" style="color:var(--Critical)">
-            Cannot reach Flask backend at ${API_BASE}.
-            Make sure python app.py is running.
-          </td></tr>`;
+  function renderAnalytics(incidents) {
+    const severityColors = {
+      Low: "#2e9e5b",
+      Medium: "#c98a00",
+      High: "#e0661a",
+      Critical: "#d12f3a"
+    };
 
-          console.error(err);
-        }
+    const statusColors = {
+      Open: "#2457d6",
+      Investigating: "#c98a00",
+      Resolved: "#2e9e5b"
+    };
+
+    const typeColors = [
+      "#2457d6",
+      "#2e9e5b",
+      "#c98a00",
+      "#e0661a",
+      "#9b59b6",
+      "#667085"
+    ];
+
+    function drawChart(elementId, labels, colors, field) {
+      const element = $(elementId);
+      const total = incidents.length;
+
+      if (total === 0) {
+        element.innerHTML =
+          '<p class="chart-empty">No incident data available.</p>';
+        return;
       }
 
-      $("f").onsubmit = async (e) => {
-        e.preventDefault();
+      const counts = labels.map((label) =>
+        incidents.filter((incident) => {
+          const value = field === "incident_type"
+            ? incident.incident_type || incident.type
+            : incident[field];
 
-        try {
-          await api("/incidents", {
-            method: "POST",
-            body: JSON.stringify({
-              title: $("t").value.trim(),
-              type: $("ty").value,
-              description: $("d").value.trim(),
-              impact: +$("im").value,
-              urgency: +$("ur").value,
-              actor: actor(),
-            }),
-          });
+          return value === label;
+        }).length
+      );
 
-          e.target.reset();
-          calc();
+      element.innerHTML = labels.map((label, index) => {
+        const count = counts[index];
+        const percentage = (count / total) * 100;
 
-          await loadIncidents();
-        } catch (err) {
-          showError(err);
-        }
-      };
+        return `
+          <div class="chart-row">
+            <div class="chart-label">
+              <span>${esc(label)}</span>
+              <strong>${count} (${percentage.toFixed(1)}%)</strong>
+            </div>
+            <div class="chart-track">
+              <div class="chart-fill"
+                style="width:${percentage}%;background:${colors[index]}">
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
 
-      ["q", "fs", "ft"].forEach((i) => ($(i).oninput = render));
+    drawChart(
+      "severityChart",
+      ["Low", "Medium", "High", "Critical"],
+      Object.values(severityColors),
+      "severity"
+    );
 
-      function renderAnalytics(incidents) {
-        const severityColors = {
-          Low: "#2e9e5b",
-          Medium: "#c98a00",
-          High: "#e0661a",
-          Critical: "#d12f3a",
-        };
+    drawChart(
+      "statusChart",
+      ["Open", "Investigating", "Resolved"],
+      Object.values(statusColors),
+      "status"
+    );
 
-        const statusColors = {
-          Open: "#2457d6",
-          Investigating: "#c98a00",
-          Resolved: "#2e9e5b",
-        };
+    const types = [
+      "Phishing",
+      "Malware",
+      "Ransomware",
+      "DDoS",
+      "Data breach",
+      "Other"
+    ];
 
-        const typeColors = [
-          "#2457d6",
-          "#2e9e5b",
-          "#c98a00",
-          "#e0661a",
-          "#9b59b6",
-          "#667085",
-        ];
+    drawChart("typeChart", types, typeColors, "incident_type");
 
-        function drawChart(elementId, labels, colors, field) {
-          const element = $(elementId);
-          const total = incidents.length;
+    const monthlyElement = $("monthlyChart");
+    const months = [];
+    const current = new Date();
 
-          if (total === 0) {
-            element.innerHTML =
-              '<p class="chart-empty">No incident data available.</p>';
-            return;
+    for (let offset = 5; offset >= 0; offset--) {
+      const date = new Date(
+        current.getFullYear(),
+        current.getMonth() - offset,
+        1
+      );
+
+      months.push({
+        year: date.getFullYear(),
+        month: date.getMonth(),
+        label: date.toLocaleString("en", { month: "short" })
+      });
+    }
+
+    const monthlyCounts = months.map((month) =>
+      incidents.filter((incident) => {
+        const createdAt = incident.created_at || incident.date;
+        if (!createdAt) return false;
+
+        const date = new Date(String(createdAt).replace(" ", "T"));
+
+        return (
+          !isNaN(date.getTime()) &&
+          date.getFullYear() === month.year &&
+          date.getMonth() === month.month
+        );
+      }).length
+    );
+
+    const maxMonthly = Math.max(1, ...monthlyCounts);
+
+    monthlyElement.innerHTML = months.map((month, index) => {
+      const percentage = (monthlyCounts[index] / maxMonthly) * 100;
+
+      return `
+        <div class="chart-row">
+          <div class="chart-label">
+            <span>${month.label} ${String(month.year).slice(-2)}</span>
+            <strong>${monthlyCounts[index]}</strong>
+          </div>
+          <div class="chart-track">
+            <div class="chart-fill"
+              style="width:${percentage}%;background:#2457d6">
+            </div>
+          </div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  function render() {
+    const count = (predicate) => data.filter(predicate).length;
+
+    $("stats").innerHTML = [
+      ["Total", data.length],
+      ["Open", count((i) => i.status === "Open")],
+      ["Resolved", count((i) => i.status === "Resolved")],
+      ["Critical", count((i) => i.severity === "Critical")],
+      ["High", count((i) => i.severity === "High")],
+      ["Medium", count((i) => i.severity === "Medium")],
+      ["Low", count((i) => i.severity === "Low")]
+    ].map(([label, value]) =>
+      `<div><b>${value}</b><span>${label}</span></div>`
+    ).join("");
+
+    renderAnalytics(data);
+
+    const q = $("q").value.toLowerCase();
+
+    const rows = data.filter((i) =>
+      (String(i.title) + String(i.id)).toLowerCase().includes(q) &&
+      (!$("fs").value || i.severity === $("fs").value) &&
+      (!$("ft").value || i.status === $("ft").value)
+    );
+
+    $("tb").innerHTML = rows.map((i) => `
+      <tr class="i" onclick="show(${Number(i.id)})">
+        <td>#${esc(i.id)}</td>
+        <td>${esc(i.title)}</td>
+        <td>${esc(i.incident_type || i.type || "Other")}</td>
+        <td>${badge(i.severity)}</td>
+        <td>${esc(i.status)}</td>
+      </tr>
+    `).join("") ||
+      '<tr><td colspan="5" style="color:var(--mut)">No incidents yet.</td></tr>';
+  }
+
+  async function show(id) {
+    sel = id;
+
+    const incident = data.find((x) => x.id == id);
+
+    if (!incident) {
+      sel = null;
+      $("det").hidden = true;
+      $("repc").hidden = true;
+      return;
+    }
+
+    try {
+      const [notes, ev, log, timeline] = await Promise.all([
+        api(`/incidents/${id}/notes`),
+        api(`/incidents/${id}/evidence`),
+        api(`/incidents/${id}/audit`),
+        api(`/incidents/${id}/timeline`)
+      ]);
+
+      selDetails = { notes, ev, log, timeline };
+
+    } catch (err) {
+      showError(err);
+      return;
+    }
+
+    $("det").hidden = false;
+
+    $("det").innerHTML = `
+      <h2>
+        #${esc(incident.id)}: ${esc(incident.title)}
+        ${badge(incident.severity)}
+      </h2>
+
+      <p>
+        ${esc(incident.description) || "<i>No description</i>"}
+      </p>
+
+      <div class="row">
+        <div>
+          <label>Status</label>
+          ${
+            canWrite()
+              ? `
+                <select onchange="upd(${Number(id)}, this.value)">
+                  ${["Open", "Investigating", "Resolved"].map((s) =>
+                    `<option ${s === incident.status ? "selected" : ""}>${s}</option>`
+                  ).join("")}
+                </select>
+              `
+              : `<p>${esc(incident.status)}</p>`
           }
+        </div>
 
-          const counts = labels.map(
-            (label) =>
-              incidents.filter((incident) => {
-                const value =
-                  field === "incident_type"
-                    ? incident.incident_type || incident.type
-                    : incident[field];
+        <div>
+          <label for="inv">Investigator</label>
+          <input id="inv" placeholder="Name">
+        </div>
 
-                return value === label;
-              }).length,
-          );
+        <div class="wide">
+          <label for="nt">Investigation note</label>
+          ${
+            canWrite()
+              ? `<textarea id="nt" rows="2"></textarea>`
+              : ""
+          }
+        </div>
+      </div>
 
-          element.innerHTML = labels
-            .map((label, index) => {
-              const count = counts[index];
-              const percentage = (count / total) * 100;
-
-              return `
-              <div class="chart-row">
-                <div class="chart-label">
-                  <span>${esc(label)}</span>
-                  <strong>${count} (${percentage.toFixed(1)}%)</strong>
-                </div>
-
-                <div class="chart-track">
-                  <div class="chart-fill"
-                    style="width:${percentage}%;background:${colors[index]}">
-                  </div>
-                </div>
-              </div>
-            `;
-            })
-            .join("");
+      <p>
+        ${
+          canWrite()
+            ? `<button onclick="addNote(${Number(id)})">Add note</button>`
+            : ""
         }
 
-        // Severity distribution
-        drawChart(
-          "severityChart",
-          ["Low", "Medium", "High", "Critical"],
-          Object.values(severityColors),
-          "severity",
-        );
+        <button class="sec" onclick="report(${Number(id)})">
+          Generate report
+        </button>
 
-        // Incident status
-        drawChart(
-          "statusChart",
-          ["Open", "Investigating", "Resolved"],
-          Object.values(statusColors),
-          "status",
-        );
-
-        // Incident types
-        const types = [
-          "Phishing",
-          "Malware",
-          "Ransomware",
-          "DDoS",
-          "Data breach",
-          "Other",
-        ];
-
-        drawChart("typeChart", types, typeColors, "incident_type");
-
-        // Monthly incident trend: last six calendar months
-        const monthlyElement = $("monthlyChart");
-        const months = [];
-        const current = new Date();
-
-        for (let offset = 5; offset >= 0; offset--) {
-          const date = new Date(
-            current.getFullYear(),
-            current.getMonth() - offset,
-            1,
-          );
-
-          months.push({
-            year: date.getFullYear(),
-            month: date.getMonth(),
-            label: date.toLocaleString("en", {
-              month: "short",
-            }),
-          });
+        ${
+          isAdmin()
+            ? `<button class="sec" onclick="del(${Number(id)})">Delete</button>`
+            : ""
         }
+      </p>
 
-        const monthlyCounts = months.map(
-          (month) =>
-            incidents.filter((incident) => {
-              const createdAt = incident.created_at || incident.date;
+      ${extra(incident)}
+    `;
+  }
 
-              if (!createdAt) return false;
+  function actor() {
+    return ($("inv") || {}).value?.trim() || "Analyst";
+  }
 
-              const date = new Date(String(createdAt).replace(" ", "T"));
+  async function upd(id, status) {
+    if (!canWrite()) {
+      alert("You do not have permission to update incidents.");
+      return;
+    }
 
-              return (
-                !isNaN(date.getTime()) &&
-                date.getFullYear() === month.year &&
-                date.getMonth() === month.month
-              );
-            }).length,
-        );
+    try {
+      await api(`/incidents/${id}`, {
+        method: "PUT",
+        body: JSON.stringify({
+          status,
+          actor: actor()
+        })
+      });
 
-        const maxMonthly = Math.max(1, ...monthlyCounts);
+      await loadIncidents();
 
-        monthlyElement.innerHTML = months
-          .map((month, index) => {
-            const percentage = (monthlyCounts[index] / maxMonthly) * 100;
+    } catch (err) {
+      showError(err);
+    }
+  }
 
-            return `
-            <div class="chart-row">
-              <div class="chart-label">
-                <span>
-                  ${month.label} ${String(month.year).slice(-2)}
-                </span>
-                <strong>${monthlyCounts[index]}</strong>
+  async function addNote(id) {
+    if (!canWrite()) {
+      alert("You do not have permission to add notes.");
+      return;
+    }
+
+    const notes = $("nt").value.trim();
+    if (!notes) return;
+
+    try {
+      await api(`/incidents/${id}/notes`, {
+        method: "POST",
+        body: JSON.stringify({
+          notes,
+          actor: actor()
+        })
+      });
+
+      await show(id);
+
+    } catch (err) {
+      showError(err);
+    }
+  }
+
+  function extra(i) {
+    return `
+      ${
+        canWrite()
+          ? `
+            <h2>Edit incident</h2>
+
+            <div class="row">
+              <div>
+                <label for="et">Title</label>
+                <input id="et" value="${esc(i.title)}">
               </div>
 
-              <div class="chart-track">
-                <div class="chart-fill"
-                  style="width:${percentage}%;background:#2457d6">
+              <div>
+                <label for="ie">Impact (1–4)</label>
+                <input id="ie" type="number" min="1" max="4"
+                  value="${esc(i.impact)}">
+              </div>
+
+              <div>
+                <label for="iu">Urgency (1–4)</label>
+                <input id="iu" type="number" min="1" max="4"
+                  value="${esc(i.urgency)}">
+              </div>
+            </div>
+
+            <p>
+              <button class="sec" onclick="edit(${Number(i.id)})">
+                Save changes
+              </button>
+            </p>
+          `
+          : ""
+      }
+
+      <h2>Evidence</h2>
+
+      ${
+        selDetails.ev.map((e) => `
+          <div class="note">
+            <strong>${esc(e.evidence_name)}</strong>
+
+            ${
+              e.download_url
+                ? `
+                  <a href="http://127.0.0.1:5000${esc(e.download_url)}"
+                    style="margin-left:8px;font-size:13px;color:var(--ac)">
+                    Download
+                  </a>
+                `
+                : `
+                  <span style="margin-left:8px;font-size:12px;color:var(--mut)">
+                    (metadata only)
+                  </span>
+                `
+            }
+
+            <br>
+            <small>${esc(e.description || "")}</small>
+          </div>
+        `).join("") ||
+        `<p style="color:var(--mut);font-size:13px">No evidence uploaded yet.</p>`
+      }
+
+      ${
+        canWrite()
+          ? `
+            <div class="row">
+              <input id="ef" type="file"
+                accept=".png,.jpg,.jpeg,.log,.txt,.pcap,.pcapng">
+              <input id="ed" placeholder="Description">
+            </div>
+
+            <p>
+              <button class="sec" onclick="addEv(${Number(i.id)})">
+                Upload evidence
+              </button>
+            </p>
+          `
+          : ""
+      }
+
+      <h2>Investigation Timeline</h2>
+
+      ${
+        selDetails.timeline.length
+          ? selDetails.timeline.map((event) => `
+              <div class="note">
+                <strong>${esc(event.title)}</strong>
+                <br>
+                <small>
+                  ${esc(event.created_at)}
+                  · ${esc(event.actor || "System")}
+                </small>
+                <br>
+                ${esc(event.description)}
+              </div>
+            `).join("")
+          : `<p style="color:var(--mut);font-size:13px">No investigation activity recorded yet.</p>`
+      }
+
+      ${
+        canWrite()
+          ? `
+            <div class="ti-panel">
+              <h2>Threat Intelligence Investigation</h2>
+
+              <p style="color:var(--mut);font-size:13px">
+                Investigate suspicious domains, URLs, file hashes and IP
+                addresses using VirusTotal and AbuseIPDB.
+              </p>
+
+              <div class="ti-grid">
+                <div>
+                  <h3>VirusTotal</h3>
+
+                  <label for="vtType">Indicator type</label>
+                  <select id="vtType">
+                    <option value="domain">Domain</option>
+                    <option value="url">URL</option>
+                    <option value="hash">File hash</option>
+                  </select>
+
+                  <label for="vtValue" style="margin-top:8px">
+                    Domain, URL or file hash
+                  </label>
+
+                  <input id="vtValue" placeholder="example.com">
+
+                  <button id="vtButton" type="button"
+                    style="margin-top:10px"
+                    onclick="lookupVirusTotal()">
+                    Check with VirusTotal
+                  </button>
+
+                  <div id="vtStatus" class="ti-status"></div>
+                  <div id="vtResult"></div>
+                </div>
+
+                <div>
+                  <h3>AbuseIPDB</h3>
+
+                  <label for="abuseIP">IP address</label>
+                  <input id="abuseIP" placeholder="8.8.8.8">
+
+                  <button id="abuseButton" type="button"
+                    style="margin-top:10px"
+                    onclick="lookupAbuseIPDB()">
+                    Check IP address
+                  </button>
+
+                  <div id="abuseStatus" class="ti-status"></div>
+                  <div id="abuseResult"></div>
                 </div>
               </div>
             </div>
-          `;
-          })
-          .join("");
-      }
-
-      function render() {
-        const c = (predicate) => data.filter(predicate).length;
-
-        $("stats").innerHTML = [
-          ["Total", data.length],
-          ["Open", c((i) => i.status === "Open")],
-          ["Resolved", c((i) => i.status === "Resolved")],
-          ["Critical", c((i) => i.severity === "Critical")],
-          ["High", c((i) => i.severity === "High")],
-          ["Medium", c((i) => i.severity === "Medium")],
-          ["Low", c((i) => i.severity === "Low")],
-        ]
-          .map(
-            ([label, value]) =>
-              `<div><b>${value}</b><span>${label}</span></div>`,
-          )
-          .join("");
-
-        renderAnalytics(data);
-
-        const q = $("q").value.toLowerCase();
-
-        const rows = data.filter(
-          (i) =>
-            (String(i.title) + String(i.id)).toLowerCase().includes(q) &&
-            (!$("fs").value || i.severity === $("fs").value) &&
-            (!$("ft").value || i.status === $("ft").value),
-        );
-
-        $("tb").innerHTML =
-          rows
-            .map(
-              (i) => `
-              <tr class="i" onclick="show(${i.id})">
-                <td>#${i.id}</td>
-                <td>${esc(i.title)}</td>
-                <td>${esc(i.incident_type || i.type || "Other")}</td>
-                <td>${badge(i.severity)}</td>
-                <td>${esc(i.status)}</td>
-              </tr>
-            `,
-            )
-            .join("") ||
-          '<tr><td colspan="5" style="color:var(--mut)">No incidents yet.</td></tr>';
-      }
-
-      async function show(id) {
-        sel = id;
-
-        const i = data.find((x) => x.id == id);
-
-        if (!i) {
-          sel = null;
-          $("det").hidden = $("repc").hidden = true;
-          return;
-        }
-
-        try {
-          const [notes, ev, log, timeline] = await Promise.all([
-            api(`/incidents/${id}/notes`),
-            api(`/incidents/${id}/evidence`),
-            api(`/incidents/${id}/audit`),
-            api(`/incidents/${id}/timeline`),
-          ]);
-
-          selDetails = {
-            notes,
-            ev,
-            log,
-            timeline,
-          };
-        } catch (err) {
-          showError(err);
-          return;
-        }
-
-        $("det").hidden = false;
-
-        $("det").innerHTML = `
-        <h2>
-          #${i.id}: ${esc(i.title)}
-          ${badge(i.severity)}
-        </h2>
-
-        <p>
-          ${esc(i.description) || "<i>No description</i>"}
-        </p>
-
-        <div class="row">
-          <div>
-            <label>Status</label>
-
-            <select onchange="upd(${id}, this.value)">
-              ${["Open", "Investigating", "Resolved"]
-                .map(
-                  (s) =>
-                    `<option ${s === i.status ? "selected" : ""}>${s}</option>`,
-                )
-                .join("")}
-            </select>
-          </div>
-
-          <div>
-            <label>Investigator</label>
-            <input id="inv" placeholder="Name">
-          </div>
-
-          <div class="wide">
-            <label>Investigation note</label>
-            <textarea id="nt" rows="2"></textarea>
-          </div>
-        </div>
-
-        <p>
-          <button onclick="addNote(${id})">Add note</button>
-          <button class="sec" onclick="report(${id})">Generate report</button>
-          <button class="sec" onclick="del(${id})">Delete</button>
-        </p>
-
-        ${extra(i)}
-      `;
-      }
-
-      function actor() {
-        return ($("inv") || {}).value?.trim() || "Analyst";
-      }
-
-      async function upd(id, status) {
-        try {
-          await api(`/incidents/${id}`, {
-            method: "PUT",
-            body: JSON.stringify({
-              status,
-              actor: actor(),
-            }),
-          });
-
-          await loadIncidents();
-        } catch (err) {
-          showError(err);
-        }
-      }
-
-      async function addNote(id) {
-        const notes = $("nt").value.trim();
-
-        if (!notes) return;
-
-        try {
-          await api(`/incidents/${id}/notes`, {
-            method: "POST",
-            body: JSON.stringify({
-              notes,
-              actor: actor(),
-            }),
-          });
-
-          await show(id);
-        } catch (err) {
-          showError(err);
-        }
-      }
-
-      function extra(i) {
-        return `
-        <h2>Edit incident</h2>
-
-        <div class="row">
-          <div>
-            <label>Title</label>
-            <input id="et" value="${esc(i.title)}">
-          </div>
-
-          <div>
-            <label>Impact (1–4)</label>
-            <input
-              id="ie"
-              type="number"
-              min="1"
-              max="4"
-              value="${i.impact}"
-            >
-          </div>
-
-          <div>
-            <label>Urgency (1–4)</label>
-            <input
-              id="iu"
-              type="number"
-              min="1"
-              max="4"
-              value="${i.urgency}"
-            >
-          </div>
-        </div>
-
-        <p>
-          <button class="sec" onclick="edit(${i.id})">
-            Save changes
-          </button>
-        </p>
-
-        <h2>Evidence</h2>
-
-        ${
-          selDetails.ev
-            .map(
-              (e) => `
-                <div class="note">
-                  <strong>${esc(e.evidence_name)}</strong>
-
-                  ${
-                    e.download_url
-                      ? `
-                        <a
-                          href="http://127.0.0.1:5000${e.download_url}"
-                          style="margin-left:8px;font-size:13px;color:var(--ac)"
-                        >
-                          Download
-                        </a>
-                      `
-                      : `
-                        <span style="margin-left:8px;font-size:12px;color:var(--mut)">
-                          (metadata only)
-                        </span>
-                      `
-                  }
-
-                  <br>
-                  <small>${esc(e.description || "")}</small>
-                </div>
-              `,
-            )
-            .join("") ||
           `
-            <p style="color:var(--mut);font-size:13px">
-              No evidence uploaded yet.
-            </p>
-          `
-        }
+          : ""
+      }
+    `;
+  }
 
-        <div class="row">
-          <input
-            id="ef"
-            type="file"
-            accept=".png,.jpg,.jpeg,.log,.txt,.pcap,.pcapng"
-          >
+  async function edit(id) {
+    if (!canWrite()) {
+      alert("You do not have permission to edit incidents.");
+      return;
+    }
 
-          <input id="ed" placeholder="Description">
+    try {
+      await api(`/incidents/${id}`, {
+        method: "PUT",
+        body: JSON.stringify({
+          title: $("et").value.trim(),
+          impact: Number($("ie").value),
+          urgency: Number($("iu").value),
+          actor: actor()
+        })
+      });
+
+      await loadIncidents();
+
+    } catch (err) {
+      showError(err);
+    }
+  }
+
+  async function addEv(id) {
+    if (!canWrite()) {
+      alert("You do not have permission to upload evidence.");
+      return;
+    }
+
+    const fileInput = $("ef");
+    const file = fileInput.files[0];
+
+    if (!file) {
+      alert("Please select an evidence file first.");
+      return;
+    }
+
+    const formData = new FormData();
+    formData.append("file", file);
+    formData.append("description", $("ed").value.trim());
+    formData.append("actor", actor());
+
+    try {
+      await api(`/incidents/${id}/evidence`, {
+        method: "POST",
+        body: formData
+      });
+
+      await show(id);
+
+    } catch (err) {
+      showError(err);
+    }
+  }
+
+  // VirusTotal lookup.
+  async function lookupVirusTotal() {
+    if (!canWrite()) {
+      alert("You do not have permission to perform threat intelligence lookups.");
+      return;
+    }
+
+    const value = $("vtValue").value.trim();
+    const indicatorType = $("vtType").value;
+    const button = $("vtButton");
+    const status = $("vtStatus");
+    const output = $("vtResult");
+
+    if (!value) {
+      status.textContent = "Enter a domain, URL or file hash.";
+      output.innerHTML = "";
+      return;
+    }
+
+    button.disabled = true;
+    button.textContent = "Checking...";
+    status.textContent = "Contacting VirusTotal...";
+    output.innerHTML = "";
+
+    try {
+      const response = await api("/investigate/virustotal", {
+        method: "POST",
+        body: JSON.stringify({
+          indicator_type: indicatorType,
+          value: value
+        })
+      });
+
+      const result = response.result || {};
+      const stats = result.analysis_stats || {};
+
+      output.innerHTML = `
+        <div class="ti-result">
+          <strong>VirusTotal Result</strong>
+
+          <p>Indicator:
+            <strong>${esc(result.indicator_id || value)}</strong>
+          </p>
+
+          <p>Type: ${esc(result.indicator_type || indicatorType)}</p>
+
+          <p>Reputation:</p>
+          <div class="ti-metric">
+            ${esc(result.reputation ?? "Not available")}
+          </div>
+
+          <p class="ti-warning">
+            Malicious: ${esc(stats.malicious ?? 0)}
+          </p>
+
+          <p>Suspicious: ${esc(stats.suspicious ?? 0)}</p>
+          <p>Harmless: ${esc(stats.harmless ?? 0)}</p>
+          <p>Undetected: ${esc(stats.undetected ?? 0)}</p>
+          <p>Timeout: ${esc(stats.timeout ?? 0)}</p>
+
+          <p>
+            Last analysis:
+            ${esc(formatDate(result.last_analysis_date))}
+          </p>
+
+          <p>
+            Meaningful name:
+            ${esc(result.meaningful_name || "Not available")}
+          </p>
         </div>
-
-        <p>
-          <button class="sec" onclick="addEv(${i.id})">
-            Upload evidence
-          </button>
-        </p>
-
-        <h2>Investigation Timeline</h2>
-
-        ${
-          selDetails.timeline.length
-            ? selDetails.timeline
-                .map(
-                  (event) => `
-                    <div class="note">
-                      <strong>${esc(event.title)}</strong>
-
-                      <br>
-
-                      <small>
-                        ${esc(event.created_at)}
-                        · ${esc(event.actor || "System")}
-                      </small>
-
-                      <br>
-
-                      ${esc(event.description)}
-                    </div>
-                  `,
-                )
-                .join("")
-            : `
-              <p style="color:var(--mut);font-size:13px">
-                No investigation activity recorded yet.
-              </p>
-            `
-        }
       `;
+
+      status.textContent = response.message || "VirusTotal lookup completed.";
+
+    } catch (err) {
+      status.textContent = "VirusTotal lookup failed.";
+
+      output.innerHTML = `
+        <div class="ti-result ti-warning">
+          ${esc(err.message)}
+        </div>
+      `;
+
+    } finally {
+      button.disabled = false;
+      button.textContent = "Check with VirusTotal";
+    }
+  }
+
+  // AbuseIPDB lookup.
+  async function lookupAbuseIPDB() {
+    if (!canWrite()) {
+      alert("You do not have permission to perform threat intelligence lookups.");
+      return;
+    }
+
+    const ipAddress = $("abuseIP").value.trim();
+    const button = $("abuseButton");
+    const status = $("abuseStatus");
+    const output = $("abuseResult");
+
+    if (!ipAddress) {
+      status.textContent = "Enter an IPv4 or IPv6 address.";
+      output.innerHTML = "";
+      return;
+    }
+
+    button.disabled = true;
+    button.textContent = "Checking...";
+    status.textContent = "Contacting AbuseIPDB...";
+    output.innerHTML = "";
+
+    try {
+      const response = await api("/investigate/abuseipdb", {
+        method: "POST",
+        body: JSON.stringify({
+          ip_address: ipAddress
+        })
+      });
+
+      const result = response.result || {};
+
+      output.innerHTML = `
+        <div class="ti-result">
+          <strong>AbuseIPDB Result</strong>
+
+          <p>IP address:
+            <strong>${esc(result.ipAddress || ipAddress)}</strong>
+          </p>
+
+          <p>Abuse confidence score:</p>
+
+          <div class="ti-metric">
+            ${esc(result.abuseConfidenceScore ?? "Not available")}%
+          </div>
+
+          <p>Total reports: ${esc(result.totalReports ?? 0)}</p>
+          <p>Distinct reporting users: ${esc(result.numDistinctUsers ?? 0)}</p>
+          <p>Country: ${esc(result.countryCode || "Not available")}</p>
+          <p>ISP: ${esc(result.isp || "Not available")}</p>
+          <p>Domain: ${esc(result.domain || "Not available")}</p>
+          <p>Usage type: ${esc(result.usageType || "Not available")}</p>
+          <p>IP version: ${esc(result.ipVersion ?? "Not available")}</p>
+          <p>Public IP: ${result.isPublic ? "Yes" : "No"}</p>
+          <p>Tor: ${result.isTor ? "Yes" : "No"}</p>
+          <p>Whitelisted: ${result.isWhitelisted ? "Yes" : "No"}</p>
+          <p>Last reported: ${esc(result.lastReportedAt || "Not available")}</p>
+        </div>
+      `;
+
+      status.textContent = response.message || "AbuseIPDB lookup completed.";
+
+    } catch (err) {
+      status.textContent = "AbuseIPDB lookup failed.";
+
+      output.innerHTML = `
+        <div class="ti-result ti-warning">
+          ${esc(err.message)}
+        </div>
+      `;
+
+    } finally {
+      button.disabled = false;
+      button.textContent = "Check IP address";
+    }
+  }
+
+  function formatDate(timestamp) {
+    if (!timestamp) return "Not available";
+
+    const date = new Date(Number(timestamp) * 1000);
+
+    return isNaN(date.getTime())
+      ? "Not available"
+      : date.toLocaleString();
+  }
+
+  async function del(id) {
+    if (!isAdmin()) {
+      alert("Only Admin users can delete incidents.");
+      return;
+    }
+
+    if (!confirm(`Delete incident #${id}?`)) return;
+
+    try {
+      await api(`/incidents/${id}`, { method: "DELETE" });
+
+      sel = null;
+      $("det").hidden = true;
+      $("repc").hidden = true;
+
+      await loadIncidents();
+
+    } catch (err) {
+      showError(err);
+    }
+  }
+
+  function exportCSV() {
+    if (!data.length) {
+      alert("No incidents available to export.");
+      return;
+    }
+
+    const headers = [
+      "Incident ID",
+      "Title",
+      "Type",
+      "Description",
+      "Impact",
+      "Urgency",
+      "Severity",
+      "Status",
+      "Created At"
+    ];
+
+    const rows = data.map((i) => [
+      i.id,
+      i.title,
+      i.incident_type || i.type || "Other",
+      i.description || "",
+      i.impact,
+      i.urgency,
+      i.severity,
+      i.status,
+      i.created_at
+    ]);
+
+    function csvEscape(value) {
+      let text = String(value ?? "");
+
+      if (/^[\s]*[=+\-@]/.test(text)) {
+        text = "'" + text;
       }
 
-      async function edit(id) {
-        try {
-          await api(`/incidents/${id}`, {
-            method: "PUT",
-            body: JSON.stringify({
-              title: $("et").value.trim(),
-              impact: Number($("ie").value),
-              urgency: Number($("iu").value),
-              actor: actor(),
-            }),
-          });
+      return '"' + text.replace(/"/g, '""') + '"';
+    }
 
-          await loadIncidents();
-        } catch (err) {
-          showError(err);
-        }
-      }
+    const csvContent = [headers, ...rows]
+      .map((row) => row.map(csvEscape).join(","))
+      .join("\r\n");
 
-      async function addEv(id) {
-        const fileInput = $("ef");
-        const file = fileInput.files[0];
+    const blob = new Blob(["\uFEFF" + csvContent], {
+      type: "text/csv;charset=utf-8;"
+    });
 
-        if (!file) {
-          alert("Please select an evidence file first.");
-          return;
-        }
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
 
-        const formData = new FormData();
+    link.href = url;
+    link.download = "CyberReport_Incidents.csv";
 
-        formData.append("file", file);
-        formData.append("description", $("ed").value.trim());
-        formData.append("actor", actor());
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
 
-        try {
-          const res = await fetch(`${API_BASE}/incidents/${id}/evidence`, {
-            method: "POST",
-            body: formData,
-          });
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
 
-          const body = await res.json().catch(() => ({}));
+    alert("CSV report downloaded successfully.");
+  }
 
-          if (!res.ok) {
-            throw new Error(body.error || `HTTP ${res.status}`);
-          }
+  function report(id) {
+    const incident = data.find((x) => x.id == id);
+    if (!incident) return;
 
-          await show(id);
-        } catch (err) {
-          showError(err);
-        }
-      }
+    $("repc").hidden = false;
 
-      async function del(id) {
-        if (!confirm(`Delete incident #${id}?`)) return;
-
-        try {
-          await api(`/incidents/${id}`, {
-            method: "DELETE",
-          });
-
-          sel = null;
-
-          $("det").hidden = $("repc").hidden = true;
-
-          await loadIncidents();
-        } catch (err) {
-          showError(err);
-        }
-      }
-      function exportCSV() {
-        if (!data.length) {
-          alert("No incidents available to export.");
-          return;
-        }
-
-        const headers = [
-          "Incident ID",
-          "Title",
-          "Type",
-          "Description",
-          "Impact",
-          "Urgency",
-          "Severity",
-          "Status",
-          "Created At",
-        ];
-
-        const rows = data.map((i) => [
-          i.id,
-          i.title,
-          i.incident_type || i.type || "Other",
-          i.description || "",
-          i.impact,
-          i.urgency,
-          i.severity,
-          i.status,
-          i.created_at,
-        ]);
-
-        function csvEscape(value) {
-          let text = String(value ?? "");
-
-          // Prevent spreadsheet formula injection
-          if (/^[\s]*[=+\-@]/.test(text)) {
-            text = "'" + text;
-          }
-
-          return '"' + text.replace(/"/g, '""') + '"';
-        }
-
-        const csvContent = [headers, ...rows]
-          .map((row) => row.map(csvEscape).join(","))
-          .join("\r\n");
-
-        const blob = new Blob(["\uFEFF" + csvContent], {
-          type: "text/csv;charset=utf-8;",
-        });
-
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement("a");
-
-        link.href = url;
-        link.download = "CyberReport_Incidents.csv";
-
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-
-        URL.revokeObjectURL(url);
-
-        alert("CSV report downloaded successfully.");
-      }
-
-      function report(id) {
-        const i = data.find((x) => x.id == id);
-
-        if (!i) return;
-
-        $("repc").hidden = false;
-
-        $("rep").textContent =
-          `INCIDENT REPORT
+    $("rep").textContent =
+      `INCIDENT REPORT
 ===============
-ID: #${i.id}
-Title: ${i.title}
-Type: ${i.incident_type || i.type || "Other"}
-Created: ${i.created_at}
-Impact × Urgency: ${i.impact} × ${i.urgency} = ${i.impact * i.urgency}
-Severity: ${i.severity}
-Status: ${i.status}
+ID: #${incident.id}
+Title: ${incident.title}
+Type: ${incident.incident_type || incident.type || "Other"}
+Created: ${incident.created_at}
+Impact × Urgency: ${incident.impact} × ${incident.urgency} = ${incident.impact * incident.urgency}
+Severity: ${incident.severity}
+Status: ${incident.status}
 
 Description:
-${i.description || "-"}
+${incident.description || "-"}
 
 Investigation findings:
 ` +
-          (selDetails.notes
-            .map(
-              (n, k) =>
-                `${k + 1}. [${n.created_at}] ${n.investigator}: ${n.notes}`,
-            )
-            .join("\n") || "None recorded") +
-          `
+      (selDetails.notes.map((n, k) =>
+        `${k + 1}. [${n.created_at}] ${n.investigator}: ${n.notes}`
+      ).join("\n") || "None recorded") +
+      `
 
 Evidence:
 ` +
-          (selDetails.ev
-            .map(
-              (e) =>
-                `- ${e.evidence_name} (${e.description || "no description"})`,
-            )
-            .join("\n") || "None") +
-          `
+      (selDetails.ev.map((e) =>
+        `- ${e.evidence_name} (${e.description || "no description"})`
+      ).join("\n") || "None") +
+      `
 
 Audit trail:
 ` +
-          selDetails.log
-            .map((l) => `[${l.created_at}] ${l.actor}: ${l.change}`)
-            .join("\n") +
-          `
+      selDetails.log.map((l) =>
+        `[${l.created_at}] ${l.actor}: ${l.change}`
+      ).join("\n") +
+      `
 
 Report date: ${new Date().toLocaleString()}`;
 
-        $("repc").scrollIntoView();
-      }
+    $("repc").scrollIntoView({ behavior: "smooth" });
+  }
 
-      // Load incidents from Flask on page startup
-      loadIncidents();
-    </script>
-  </body>
+  // Start application.
+  initAuth();
+</script>
+</body>
 </html>

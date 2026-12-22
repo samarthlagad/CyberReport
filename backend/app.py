@@ -18,29 +18,36 @@ from flask import (
 )
 
 from flask_cors import CORS
+from dotenv import load_dotenv
 from werkzeug.utils import secure_filename
 from werkzeug.security import check_password_hash, generate_password_hash
+from services.virustotal import (
+    check_url,
+    check_domain,
+    check_file_hash,
+    ThreatIntelError
+)
 
+from services.abuseipdb import (
+    check_ip,
+    AbuseIPDBError
+)
 
 # ==================================================
 # APPLICATION CONFIGURATION
 # ==================================================
 
+load_dotenv(Path(__file__).resolve().parent / ".env")
 app = Flask(__name__)
 
 app.config.update(
-    SECRET_KEY=os.environ.get("CYBERREPORT_SECRET_KEY"),
+        SECRET_KEY=(
+        os.environ.get("CYBERREPORT_SECRET_KEY")
+        or os.environ.get("SECRET_KEY")
+    ),
 
-    SESSION_COOKIE_HTTPONLY=True,
-    SESSION_COOKIE_SAMESITE="Lax",
-
-    # False is for local HTTP development only.
-    # Set True when deployed behind HTTPS.
-    SESSION_COOKIE_SECURE=False,
-
-    PERMANENT_SESSION_LIFETIME=timedelta(minutes=30),
-
-    MAX_CONTENT_LENGTH=10 * 1024 * 1024
+    VIRUSTOTAL_API_KEY=os.environ.get("VIRUSTOTAL_API_KEY"),
+    ABUSEIPDB_API_KEY=os.environ.get("ABUSEIPDB_API_KEY"),
 )
 
 CORS(
@@ -369,6 +376,117 @@ def require_roles(*allowed_roles):
         return wrapped
 
     return decorator
+
+# ==================================================
+# THREAT INTELLIGENCE
+# ==================================================
+
+def format_virustotal_result(result):
+    item = result.get("data", {})
+    attributes = item.get("attributes", {})
+
+    return {
+        "indicator_id": item.get("id"),
+        "indicator_type": item.get("type"),
+        "reputation": attributes.get("reputation"),
+        "analysis_stats": attributes.get("last_analysis_stats", {}),
+        "last_analysis_date": attributes.get("last_analysis_date"),
+        "meaningful_name": attributes.get("meaningful_name")
+    }
+
+
+@app.route("/api/investigate/virustotal", methods=["POST"])
+@require_roles("Admin", "Analyst")
+def investigate_virustotal():
+
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict):
+        return jsonify({
+            "error": "A JSON request body is required"
+        }), 400
+
+    indicator_type = data.get("indicator_type")
+    value = data.get("value")
+
+    if not isinstance(indicator_type, str):
+        return jsonify({
+            "error": "Indicator type is required"
+        }), 400
+
+    indicator_type = indicator_type.strip().lower()
+
+    if not isinstance(value, str) or not value.strip():
+        return jsonify({
+            "error": "Indicator value is required"
+        }), 400
+
+    value = value.strip()
+
+    try:
+        if indicator_type == "url":
+            result = check_url(value)
+
+        elif indicator_type == "domain":
+            result = check_domain(value)
+
+        elif indicator_type == "hash":
+            result = check_file_hash(value)
+
+        else:
+            return jsonify({
+                "error": "Indicator type must be url, domain or hash"
+            }), 400
+
+        return jsonify({
+            "message": "VirusTotal lookup completed",
+            "provider": "VirusTotal",
+            "result": format_virustotal_result(result)
+        }), 200
+
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+
+    except ThreatIntelError as error:
+        return jsonify({
+            "error": error.message
+        }), error.status_code
+
+
+@app.route("/api/investigate/abuseipdb", methods=["POST"])
+@require_roles("Admin", "Analyst")
+def investigate_abuseipdb():
+
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict):
+        return jsonify({
+            "error": "A JSON request body is required"
+        }), 400
+
+    ip_address = data.get("ip_address")
+
+    if not isinstance(ip_address, str) or not ip_address.strip():
+        return jsonify({
+            "error": "IP address is required"
+        }), 400
+
+    try:
+        result = check_ip(ip_address.strip())
+
+        return jsonify({
+            "message": "AbuseIPDB lookup completed",
+            "provider": "AbuseIPDB",
+            "result": result.get("data", {})
+        }), 200
+
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+
+    except AbuseIPDBError as error:
+        return jsonify({
+            "error": error.message
+        }), error.status_code
 
 
 # ==================================================
