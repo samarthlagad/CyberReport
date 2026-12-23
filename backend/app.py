@@ -1,4 +1,4 @@
-﻿
+
 import os
 import re
 import sqlite3
@@ -17,6 +17,7 @@ from flask import (
 from flask_cors import CORS
 from dotenv import load_dotenv
 from werkzeug.utils import secure_filename
+
 from services.virustotal import (
     check_url,
     check_domain,
@@ -29,15 +30,17 @@ from services.abuseipdb import (
     AbuseIPDBError
 )
 
+
 # ==================================================
 # APPLICATION CONFIGURATION
 # ==================================================
 
 load_dotenv(Path(__file__).resolve().parent / ".env")
+
 app = Flask(__name__)
 
 app.config.update(
-        SECRET_KEY=(
+    SECRET_KEY=(
         os.environ.get("CYBERREPORT_SECRET_KEY")
         or os.environ.get("SECRET_KEY")
     ),
@@ -85,6 +88,7 @@ ALLOWED_TYPES = {
     "Data breach",
     "Other"
 }
+
 
 # ==================================================
 # DATABASE CONNECTION
@@ -247,7 +251,9 @@ def valid_score(value):
         and 1 <= value <= 4
     )
 
+
 def valid_password(password):
+
     return (
         isinstance(password, str)
         and len(password) >= 12
@@ -255,6 +261,7 @@ def valid_password(password):
         and re.search(r"[a-z]", password)
         and re.search(r"\d", password)
     )
+
 
 def incident_exists(c, incident_id):
 
@@ -283,6 +290,7 @@ def audit(c, incident_id, actor, change):
 # ==================================================
 
 def format_virustotal_result(result):
+
     item = result.get("data", {})
     attributes = item.get("attributes", {})
 
@@ -294,52 +302,6 @@ def format_virustotal_result(result):
         "last_analysis_date": attributes.get("last_analysis_date"),
         "meaningful_name": attributes.get("meaningful_name")
     }
-
-
-@app.route("/api/incidents/<int:incident_id>", methods=["DELETE"])
-def delete_incident(incident_id):
-    conn = get_db_connection()
-
-    try:
-        incident = conn.execute(
-            "SELECT id FROM incidents WHERE id = ?",
-            (incident_id,)
-        ).fetchone()
-
-        if incident is None:
-            return jsonify({"error": "Incident not found"}), 404
-
-        # Delete the incident
-        conn.execute(
-            "DELETE FROM incidents WHERE id = ?",
-            (incident_id,)
-        )
-
-        # Check whether any incidents remain
-        remaining = conn.execute(
-            "SELECT COUNT(*) FROM incidents"
-        ).fetchone()[0]
-
-        # Reset the counter only when the table is empty
-        if remaining == 0:
-            conn.execute(
-                "DELETE FROM sqlite_sequence WHERE name = 'incidents'"
-            )
-
-        conn.commit()
-
-        return jsonify({
-            "message": "Incident deleted successfully",
-            "remaining_incidents": remaining,
-            "counter_reset": remaining == 0
-        }), 200
-
-    except Exception as e:
-        conn.rollback()
-        return jsonify({"error": str(e)}), 500
-
-    finally:
-        conn.close()
 
 
 @app.route("/api/investigate/abuseipdb", methods=["POST"])
@@ -360,6 +322,7 @@ def investigate_abuseipdb():
         }), 400
 
     try:
+
         result = check_ip(ip_address.strip())
 
         return jsonify({
@@ -368,13 +331,17 @@ def investigate_abuseipdb():
             "result": result.get("data", {})
         }), 200
 
-    except ValueError as error:
-        return jsonify({"error": str(error)}), 400
+    except ValueError as exc:
 
-    except AbuseIPDBError as error:
         return jsonify({
-            "error": error.message
-        }), error.status_code
+            "error": str(exc)
+        }), 400
+
+    except AbuseIPDBError as exc:
+
+        return jsonify({
+            "error": exc.message
+        }), exc.status_code
 
 
 # ==================================================
@@ -704,21 +671,39 @@ def update_incident(iid):
     })
 
 
+# ==================================================
+# DELETE INCIDENT
+# ==================================================
+
 @app.delete("/api/incidents/<int:iid>")
 def delete_incident(iid):
 
     stored_files = []
+    remaining = 0
+    counter_reset = False
 
-    with db() as c:
+    conn = db()
 
-        if not incident_exists(c, iid):
+    try:
+
+        # Check whether the incident exists.
+
+        incident = conn.execute(
+            "SELECT id FROM incidents WHERE id = ?",
+            (iid,)
+        ).fetchone()
+
+        if incident is None:
 
             return error(
                 "Incident not found",
                 404
             )
 
-        rows = c.execute("""
+        # Collect physical evidence filenames before
+        # deleting evidence database records.
+
+        rows = conn.execute("""
             SELECT stored_filename
             FROM evidence
             WHERE incident_id = ?
@@ -730,33 +715,92 @@ def delete_incident(iid):
             if row["stored_filename"]
         ]
 
+        # Delete related database records first.
+
         for table in (
             "investigations",
             "evidence",
             "audit_log"
         ):
 
-            c.execute(
+            conn.execute(
                 f"DELETE FROM {table} WHERE incident_id = ?",
                 (iid,)
             )
 
-        c.execute(
+        # Delete the incident itself.
+
+        conn.execute(
             "DELETE FROM incidents WHERE id = ?",
             (iid,)
         )
 
-    # Delete physical evidence files after database deletion.
+        # Count incidents remaining.
+
+        remaining = conn.execute(
+            "SELECT COUNT(*) FROM incidents"
+        ).fetchone()[0]
+
+        # Reset AUTOINCREMENT only when the incidents
+        # table is completely empty.
+
+        if remaining == 0:
+
+            conn.execute("""
+                DELETE FROM sqlite_sequence
+                WHERE name = 'incidents'
+            """)
+
+            counter_reset = True
+
+        # Commit database changes.
+
+        conn.commit()
+
+    except Exception as exc:
+
+        conn.rollback()
+
+        app.logger.exception(
+            "Incident deletion failed"
+        )
+
+        return jsonify({
+            "error": str(exc)
+        }), 500
+
+    finally:
+
+        conn.close()
+
+    # Remove physical evidence files after the database
+    # transaction has been committed.
 
     for filename in stored_files:
 
-        file_path = UPLOAD_DIR / filename
+        try:
 
-        file_path.unlink(missing_ok=True)
+            file_path = UPLOAD_DIR / filename
+            file_path.unlink(missing_ok=True)
+
+        except OSError:
+
+            app.logger.exception(
+                "Could not delete evidence file: %s",
+                filename
+            )
 
     return jsonify({
-        "message": "Incident deleted successfully"
-    })
+
+        "message": "Incident deleted successfully",
+
+        "deleted_incident_id": iid,
+
+        "remaining_incidents": remaining,
+
+        "counter_reset": counter_reset
+
+    }), 200
 
 
 # ==================================================
