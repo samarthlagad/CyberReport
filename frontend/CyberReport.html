@@ -374,34 +374,8 @@
 <main>
   <h1>🛡️ CyberReport</h1>
 
-  <!-- Login -->
-  <div class="card auth-card" id="loginCard">
-    <h2>Sign in to CyberReport</h2>
-
-    <form id="loginForm">
-      <div>
-        <label for="loginUsername">Username</label>
-        <input id="loginUsername" autocomplete="username" required>
-      </div>
-
-      <div>
-        <label for="loginPassword">Password</label>
-        <input id="loginPassword" type="password"
-          autocomplete="current-password" required>
-      </div>
-
-      <button type="submit" id="loginButton">Sign in</button>
-      <p id="loginError" class="auth-error" hidden></p>
-    </form>
-  </div>
-
   <!-- Dashboard -->
-  <div id="appContent" hidden>
-
-    <div class="user-bar">
-      <div class="user-info" id="userInfo"></div>
-      <button class="sec" id="logoutButton" type="button">Logout</button>
-    </div>
+  <div id="appContent">
 
     <div class="stats" id="stats"></div>
 
@@ -583,40 +557,21 @@
   const badge = (s) =>
     `<span class="b" style="background:var(--${s})">${esc(s)}</span>`;
 
-  let csrfToken = null;
-  let currentUser = null;
-
-  // Central API function: credentials and CSRF handling.
   async function api(endpoint, options = {}) {
     const method = (options.method || "GET").toUpperCase();
     const isFormData = options.body instanceof FormData;
-
     const headers = {
       ...(isFormData ? {} : { "Content-Type": "application/json" }),
       ...(options.headers || {})
     };
 
-    if (
-      ["POST", "PUT", "PATCH", "DELETE"].includes(method) &&
-      csrfToken
-    ) {
-      headers["X-CSRF-Token"] = csrfToken;
-    }
-
     const res = await fetch(`${API_BASE}${endpoint}`, {
       ...options,
       method,
-      headers,
-      credentials: "include"
+      headers
     });
 
     const body = await res.json().catch(() => ({}));
-
-    if (res.status === 401 && endpoint !== "/auth/login") {
-      csrfToken = null;
-      currentUser = null;
-      showLogin("Your session has expired. Please sign in again.");
-    }
 
     if (!res.ok) {
       throw new Error(body.error || `HTTP ${res.status}`);
@@ -625,112 +580,12 @@
     return body;
   }
 
-  function showLogin(message = "") {
-    $("loginCard").hidden = false;
-    $("appContent").hidden = true;
-    $("loginError").textContent = message;
-    $("loginError").hidden = !message;
-  }
-
-  function showDashboard(user) {
-    currentUser = user;
-
-    $("loginCard").hidden = true;
-    $("appContent").hidden = false;
-
-    $("userInfo").textContent = `${user.username} · ${user.role}`;
-
-    $("registerCard").hidden = user.role === "Viewer";
-
-    render();
-    loadIncidents();
-  }
-
-  async function initAuth() {
-    try {
-      const result = await api("/auth/me");
-
-      if (!result.authenticated) {
-        showLogin();
-        return;
-      }
-
-      csrfToken = result.csrf_token;
-      showDashboard(result.user);
-
-    } catch (err) {
-      if (err.message === "Authentication required") {
-        showLogin();
-        return;
-      }
-
-      showLogin("Cannot connect to the backend. Check that Flask is running.");
-      console.error("Authentication check failed:", err);
-    }
-  }
-
-  $("loginForm").onsubmit = async (e) => {
-    e.preventDefault();
-
-    const button = $("loginButton");
-    const error = $("loginError");
-
-    button.disabled = true;
-    button.textContent = "Signing in...";
-    error.hidden = true;
-
-    try {
-      const result = await api("/auth/login", {
-        method: "POST",
-        body: JSON.stringify({
-          username: $("loginUsername").value.trim(),
-          password: $("loginPassword").value
-        })
-      });
-
-      csrfToken = result.csrf_token;
-      $("loginPassword").value = "";
-
-      showDashboard(result.user);
-
-    } catch (err) {
-      error.textContent = err.message;
-      error.hidden = false;
-
-    } finally {
-      button.disabled = false;
-      button.textContent = "Sign in";
-    }
-  };
-
-  $("logoutButton").onclick = async () => {
-    if (!confirm("Are you sure you want to log out?")) return;
-
-    try {
-      await api("/auth/logout", { method: "POST" });
-
-      csrfToken = null;
-      currentUser = null;
-      data = [];
-      sel = null;
-
-      $("det").hidden = true;
-      $("repc").hidden = true;
-
-      showLogin("You have successfully logged out.");
-
-    } catch (err) {
-      showError(err);
-    }
-  };
-
   function canWrite() {
-    return currentUser &&
-      ["Admin", "Analyst"].includes(currentUser.role);
+    return true;
   }
 
   function isAdmin() {
-    return currentUser && currentUser.role === "Admin";
+    return true;
   }
 
   function showError(err) {
@@ -1075,7 +930,7 @@
   }
 
   function actor() {
-    return ($("inv") || {}).value?.trim() || "Analyst";
+    return "Local User";
   }
 
   async function upd(id, status) {
@@ -1651,8 +1506,9 @@ Report date: ${new Date().toLocaleString()}`;
     $("repc").scrollIntoView({ behavior: "smooth" });
   }
 
-  // Start application.
-  initAuth();
+  // Start application directly without login.
+  render();
+  loadIncidents();
 </script>
 </body>
 </html>

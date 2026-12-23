@@ -3,24 +3,20 @@ import os
 import re
 import sqlite3
 import uuid
-import secrets
 
 from pathlib import Path
 from datetime import datetime, timedelta
-from functools import wraps
 
 from flask import (
     Flask,
     jsonify,
     request,
     send_from_directory,
-    session
 )
 
 from flask_cors import CORS
 from dotenv import load_dotenv
 from werkzeug.utils import secure_filename
-from werkzeug.security import check_password_hash, generate_password_hash
 from services.virustotal import (
     check_url,
     check_domain,
@@ -89,13 +85,6 @@ ALLOWED_TYPES = {
     "Data breach",
     "Other"
 }
-
-ALLOWED_ROLES = {
-    "Admin",
-    "Analyst",
-    "Viewer"
-}
-
 
 # ==================================================
 # DATABASE CONNECTION
@@ -290,94 +279,6 @@ def audit(c, incident_id, actor, change):
 
 
 # ==================================================
-# ROLE-BASED ACCESS CONTROL
-# ==================================================
-
-def require_roles(*allowed_roles):
-
-    def decorator(view_function):
-
-        @wraps(view_function)
-        def wrapped(*args, **kwargs):
-
-            user_id = session.get("user_id")
-
-            if not user_id:
-                return error(
-                    "Authentication required",
-                    401
-                )
-
-            # Retrieve the current account and role from SQLite.
-
-            with db() as c:
-
-                user = c.execute("""
-                    SELECT id, username, role, is_active
-                    FROM users
-                    WHERE id = ?
-                """, (user_id,)).fetchone()
-
-            if not user or not user["is_active"]:
-
-                session.clear()
-
-                return error(
-                    "Account unavailable",
-                    401
-                )
-
-            # Refresh the session identity.
-
-            session["username"] = user["username"]
-            session["role"] = user["role"]
-
-            if user["role"] not in allowed_roles:
-
-                return error(
-                    "Permission denied",
-                    403
-                )
-
-            # CSRF protection for state-changing requests.
-
-            if request.method in {
-                "POST",
-                "PUT",
-                "PATCH",
-                "DELETE"
-            }:
-
-                supplied_token = request.headers.get(
-                    "X-CSRF-Token",
-                    ""
-                )
-
-                expected_token = session.get(
-                    "csrf_token",
-                    ""
-                )
-
-                if (
-                    not expected_token
-                    or not secrets.compare_digest(
-                        supplied_token,
-                        expected_token
-                    )
-                ):
-
-                    return error(
-                        "Invalid CSRF token",
-                        403
-                    )
-
-            return view_function(*args, **kwargs)
-
-        return wrapped
-
-    return decorator
-
-# ==================================================
 # THREAT INTELLIGENCE
 # ==================================================
 
@@ -396,7 +297,6 @@ def format_virustotal_result(result):
 
 
 @app.route("/api/investigate/virustotal", methods=["POST"])
-@require_roles("Admin", "Analyst")
 def investigate_virustotal():
 
     data = request.get_json(silent=True)
@@ -454,7 +354,6 @@ def investigate_virustotal():
 
 
 @app.route("/api/investigate/abuseipdb", methods=["POST"])
-@require_roles("Admin", "Analyst")
 def investigate_abuseipdb():
 
     data = request.get_json(silent=True)
@@ -527,454 +426,10 @@ def health():
 
 
 # ==================================================
-# AUTHENTICATION
-# ==================================================
-
-@app.post("/api/auth/login")
-def login():
-
-    data = get_json()
-
-    if not data:
-        return error(
-            "Invalid JSON request",
-            400
-        )
-
-    username = data.get("username")
-    password = data.get("password")
-
-    if (
-        not isinstance(username, str)
-        or not isinstance(password, str)
-        or not username.strip()
-        or not password
-    ):
-
-        return error(
-            "Username and password are required",
-            400
-        )
-
-    with db() as c:
-
-        user = c.execute("""
-            SELECT id, username, email,
-                   password_hash, role, is_active
-            FROM users
-            WHERE username = ?
-        """, (
-            username.strip().lower(),
-        )).fetchone()
-
-    if not user:
-
-        return error(
-            "Invalid username or password",
-            401
-        )
-
-    if not check_password_hash(
-        user["password_hash"],
-        password
-    ):
-
-        return error(
-            "Invalid username or password",
-            401
-        )
-
-    if not user["is_active"]:
-
-        return error(
-            "This account is disabled",
-            403
-        )
-
-    # Prevent session fixation.
-
-    session.clear()
-
-    session.permanent = True
-
-    session["user_id"] = user["id"]
-    session["username"] = user["username"]
-    session["role"] = user["role"]
-
-    session["csrf_token"] = secrets.token_urlsafe(32)
-
-    response = jsonify({
-
-        "message": "Login successful",
-
-        "user": {
-            "id": user["id"],
-            "username": user["username"],
-            "email": user["email"],
-            "role": user["role"]
-        },
-
-        "csrf_token": session["csrf_token"]
-
-    })
-
-    response.headers["Cache-Control"] = "no-store"
-
-    return response
-
-
-@app.get("/api/auth/me")
-def current_user():
-
-    user_id = session.get("user_id")
-
-    if not user_id:
-
-        return error(
-            "Authentication required",
-            401
-        )
-
-    with db() as c:
-
-        user = c.execute("""
-            SELECT id, username, email, role, is_active
-            FROM users
-            WHERE id = ?
-        """, (user_id,)).fetchone()
-
-    if not user or not user["is_active"]:
-
-        session.clear()
-
-        return error(
-            "Account unavailable",
-            401
-        )
-
-    # Refresh session role from the database.
-
-    session["role"] = user["role"]
-    session["username"] = user["username"]
-
-    # Ensure an older session has a CSRF token.
-
-    if not session.get("csrf_token"):
-
-        session["csrf_token"] = secrets.token_urlsafe(32)
-
-    response = jsonify({
-
-        "authenticated": True,
-
-        "user": dict(user),
-
-        "csrf_token": session["csrf_token"]
-
-    })
-
-    response.headers["Cache-Control"] = "no-store"
-
-    return response
-
-
-@app.post("/api/auth/logout")
-def logout():
-
-    if "user_id" not in session:
-
-        return error(
-            "You are not logged in",
-            401
-        )
-
-    supplied_token = request.headers.get(
-        "X-CSRF-Token",
-        ""
-    )
-
-    expected_token = session.get(
-        "csrf_token",
-        ""
-    )
-
-    if (
-        not expected_token
-        or not secrets.compare_digest(
-            supplied_token,
-            expected_token
-        )
-    ):
-
-        return error(
-            "Invalid CSRF token",
-            403
-        )
-
-    session.clear()
-
-    response = jsonify({
-        "message": "Logout successful"
-    })
-
-    response.headers["Cache-Control"] = "no-store"
-
-    return response
-
-
-# ==================================================
-# ADMIN USER MANAGEMENT
-# ==================================================
-
-@app.get("/api/users")
-@require_roles("Admin")
-def list_users():
-
-    with db() as c:
-        rows = c.execute("""
-            SELECT id, username, email, role,
-                   is_active, created_at
-            FROM users
-            ORDER BY id ASC
-        """).fetchall()
-
-    return jsonify([dict(row) for row in rows])
-
-
-@app.post("/api/users")
-@require_roles("Admin")
-def create_user():
-
-    data = get_json()
-
-    if not data:
-        return error("Invalid JSON request", 400)
-
-    username = data.get("username")
-    email = data.get("email")
-    password = data.get("password")
-    role = data.get("role", "Analyst")
-
-    if not all(isinstance(v, str) for v in (
-        username, email, password, role
-    )):
-        return error("All account fields must be valid text", 400)
-
-    username = username.strip().lower()
-    email = email.strip().lower()
-
-    if not re.fullmatch(r"[a-z0-9_.-]{3,30}", username):
-        return error(
-            "Username must be 3–30 characters: letters, numbers, dots, underscores or hyphens",
-            400
-        )
-
-    if len(email) > 254 or not re.fullmatch(
-        r"[^@\s]+@[^@\s]+\.[^@\s]+", email
-    ):
-        return error("Invalid email address", 400)
-
-    if not valid_password(password):
-        return error(
-            "Password must contain at least 12 characters, uppercase, lowercase and a digit",
-            400
-        )
-
-    if role not in ALLOWED_ROLES:
-        return error("Invalid user role", 400)
-
-    password_hash = generate_password_hash(password)
-
-    try:
-        with db() as c:
-            cur = c.execute("""
-                INSERT INTO users
-                (username, email, password_hash, role,
-                 is_active, created_at)
-                VALUES (?, ?, ?, ?, 1, ?)
-            """, (
-                username,
-                email,
-                password_hash,
-                role,
-                now()
-            ))
-
-            user_id = cur.lastrowid
-
-        return jsonify({
-            "message": "User created successfully",
-            "user": {
-                "id": user_id,
-                "username": username,
-                "email": email,
-                "role": role,
-                "is_active": 1
-            }
-        }), 201
-
-    except sqlite3.IntegrityError:
-        return error(
-            "Username or email already exists",
-            409
-        )
-
-
-@app.patch("/api/users/<int:uid>")
-@require_roles("Admin")
-def update_user(uid):
-
-    data = get_json()
-
-    if not data:
-        return error("Invalid JSON request", 400)
-
-    if not data or not set(data).issubset({"role", "is_active"}):
-        return error("Only role and is_active can be updated", 400)
-
-    if not data:
-        return error("No changes supplied", 400)
-
-    if "role" in data and (
-    not isinstance(data["role"], str)
-    or data["role"] not in ALLOWED_ROLES
-    ):
-        return error("Invalid user role", 400)
-
-    if "is_active" in data and type(data["is_active"]) is not bool:
-        return error("is_active must be true or false", 400)
-
-    with db() as c:
-
-        c.execute("BEGIN IMMEDIATE")
-
-        target = c.execute("""
-            SELECT id, username, email, role, is_active
-            FROM users
-            WHERE id = ?
-        """, (uid,)).fetchone()
-
-        if not target:
-            return error("User not found", 404)
-
-        current_id = session["user_id"]
-
-        # Prevent an Admin from disabling or demoting themselves.
-        if uid == current_id:
-            if data.get("role", target["role"]) != "Admin":
-                return error("You cannot demote your own Admin account", 400)
-
-            if data.get("is_active", bool(target["is_active"])) is False:
-                return error("You cannot deactivate your own account", 400)
-
-        new_role = data.get("role", target["role"])
-        new_active = data.get("is_active", bool(target["is_active"]))
-
-        # Never allow the last active Admin to be demoted or disabled.
-        if target["role"] == "Admin" and target["is_active"]:
-            if new_role != "Admin" or not new_active:
-                active_admins = c.execute("""
-                    SELECT COUNT(*) AS total
-                    FROM users
-                    WHERE role = 'Admin' AND is_active = 1
-                """).fetchone()["total"]
-
-                if active_admins <= 1:
-                    return error(
-                        "Cannot remove the last active Admin account",
-                        400
-                    )
-
-        c.execute("""
-            UPDATE users
-            SET role = ?, is_active = ?
-            WHERE id = ?
-        """, (
-            new_role,
-            int(new_active),
-            uid
-        ))
-
-        updated = c.execute("""
-            SELECT id, username, email, role, is_active
-            FROM users
-            WHERE id = ?
-        """, (uid,)).fetchone()
-
-    return jsonify({
-        "message": "User updated successfully",
-        "user": dict(updated)
-    })
-
-
-# ==================================================
-# CHANGE OWN PASSWORD
-# ==================================================
-
-@app.post("/api/auth/change-password")
-@require_roles("Admin", "Analyst", "Viewer")
-def change_password():
-
-    data = get_json()
-
-    if not data:
-        return error("Invalid JSON request", 400)
-
-    current_password = data.get("current_password")
-    new_password = data.get("new_password")
-
-    if not isinstance(current_password, str) or not isinstance(new_password, str):
-        return error("Current and new passwords are required", 400)
-
-    if not valid_password(new_password):
-        return error(
-            "New password must contain at least 12 characters, uppercase, lowercase and a digit",
-            400
-        )
-
-    with db() as c:
-        user = c.execute("""
-            SELECT id, password_hash
-            FROM users
-            WHERE id = ?
-        """, (session["user_id"],)).fetchone()
-
-        if not user or not check_password_hash(
-            user["password_hash"], current_password
-        ):
-            return error("Current password is incorrect", 401)
-
-        if check_password_hash(user["password_hash"], new_password):
-            return error(
-                "New password must be different from the current password",
-                400
-            )
-
-        new_hash = generate_password_hash(new_password)
-
-        c.execute("""
-            UPDATE users
-            SET password_hash = ?
-            WHERE id = ?
-        """, (new_hash, user["id"]))
-
-    # Invalidate the current session after password change.
-    session.clear()
-
-    response = jsonify({
-        "message": "Password changed successfully. Please sign in again."
-    })
-    response.headers["Cache-Control"] = "no-store"
-
-    return response
-
-
-# ==================================================
 # INCIDENT MANAGEMENT
 # ==================================================
 
 @app.get("/api/incidents")
-@require_roles("Admin", "Analyst", "Viewer")
 def list_incidents():
 
     with db() as c:
@@ -992,7 +447,6 @@ def list_incidents():
 
 
 @app.post("/api/incidents")
-@require_roles("Admin", "Analyst")
 def create_incident():
 
     data = get_json()
@@ -1066,7 +520,7 @@ def create_incident():
         urgency
     )
 
-    actor = session["username"]
+    actor = "Local User"
 
     with db() as c:
 
@@ -1114,7 +568,6 @@ def create_incident():
 
 
 @app.get("/api/incidents/<int:iid>")
-@require_roles("Admin", "Analyst", "Viewer")
 def get_incident(iid):
 
     with db() as c:
@@ -1135,7 +588,6 @@ def get_incident(iid):
 
 
 @app.put("/api/incidents/<int:iid>")
-@require_roles("Admin", "Analyst")
 def update_incident(iid):
 
     data = get_json()
@@ -1250,7 +702,7 @@ def update_incident(iid):
             audit(
                 c,
                 iid,
-                session["username"],
+                "Local User",
                 "; ".join(changes)
             )
 
@@ -1264,7 +716,6 @@ def update_incident(iid):
 
 
 @app.delete("/api/incidents/<int:iid>")
-@require_roles("Admin")
 def delete_incident(iid):
 
     stored_files = []
@@ -1324,7 +775,6 @@ def delete_incident(iid):
 # ==================================================
 
 @app.get("/api/incidents/<int:iid>/notes")
-@require_roles("Admin", "Analyst", "Viewer")
 def get_notes(iid):
 
     with db() as c:
@@ -1350,7 +800,6 @@ def get_notes(iid):
 
 
 @app.post("/api/incidents/<int:iid>/notes")
-@require_roles("Admin", "Analyst")
 def add_note(iid):
 
     data = get_json()
@@ -1381,7 +830,7 @@ def add_note(iid):
             400
         )
 
-    actor = session["username"]
+    actor = "Local User"
 
     with db() as c:
 
@@ -1431,7 +880,6 @@ def add_note(iid):
 # ==================================================
 
 @app.get("/api/incidents/<int:iid>/evidence")
-@require_roles("Admin", "Analyst", "Viewer")
 def get_evidence(iid):
 
     with db() as c:
@@ -1476,7 +924,6 @@ def get_evidence(iid):
 
 
 @app.post("/api/incidents/<int:iid>/evidence")
-@require_roles("Admin", "Analyst")
 def add_evidence(iid):
 
     uploaded_file = request.files.get("file")
@@ -1486,7 +933,7 @@ def add_evidence(iid):
         ""
     ).strip()
 
-    actor_name = session["username"]
+    actor_name = "Local User"
 
     if (
         uploaded_file is None
@@ -1637,7 +1084,6 @@ def add_evidence(iid):
 @app.get(
     "/api/incidents/<int:iid>/evidence/<int:eid>/download"
 )
-@require_roles("Admin", "Analyst", "Viewer")
 def download_evidence(iid, eid):
 
     with db() as c:
@@ -1674,7 +1120,6 @@ def download_evidence(iid, eid):
 # ==================================================
 
 @app.get("/api/incidents/<int:iid>/audit")
-@require_roles("Admin", "Analyst", "Viewer")
 def get_audit(iid):
 
     with db() as c:
@@ -1704,7 +1149,6 @@ def get_audit(iid):
 # ==================================================
 
 @app.get("/api/incidents/<int:iid>/timeline")
-@require_roles("Admin", "Analyst", "Viewer")
 def get_incident_timeline(iid):
 
     with db() as c:
