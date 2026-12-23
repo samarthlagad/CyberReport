@@ -201,7 +201,7 @@ The root README documents the complete project. The frontend README can contain 
 ### 1. Clone the Repository
 
 ```bash
-git clone <YOUR_GITHUB_REPOSITORY_URL>
+git clone https://github.com/samarthlagad/CyberReport
 cd CyberReport
 ```
 
