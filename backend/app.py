@@ -296,61 +296,50 @@ def format_virustotal_result(result):
     }
 
 
-@app.route("/api/investigate/virustotal", methods=["POST"])
-def investigate_virustotal():
-
-    data = request.get_json(silent=True)
-
-    if not isinstance(data, dict):
-        return jsonify({
-            "error": "A JSON request body is required"
-        }), 400
-
-    indicator_type = data.get("indicator_type")
-    value = data.get("value")
-
-    if not isinstance(indicator_type, str):
-        return jsonify({
-            "error": "Indicator type is required"
-        }), 400
-
-    indicator_type = indicator_type.strip().lower()
-
-    if not isinstance(value, str) or not value.strip():
-        return jsonify({
-            "error": "Indicator value is required"
-        }), 400
-
-    value = value.strip()
+@app.route("/api/incidents/<int:incident_id>", methods=["DELETE"])
+def delete_incident(incident_id):
+    conn = get_db_connection()
 
     try:
-        if indicator_type == "url":
-            result = check_url(value)
+        incident = conn.execute(
+            "SELECT id FROM incidents WHERE id = ?",
+            (incident_id,)
+        ).fetchone()
 
-        elif indicator_type == "domain":
-            result = check_domain(value)
+        if incident is None:
+            return jsonify({"error": "Incident not found"}), 404
 
-        elif indicator_type == "hash":
-            result = check_file_hash(value)
+        # Delete the incident
+        conn.execute(
+            "DELETE FROM incidents WHERE id = ?",
+            (incident_id,)
+        )
 
-        else:
-            return jsonify({
-                "error": "Indicator type must be url, domain or hash"
-            }), 400
+        # Check whether any incidents remain
+        remaining = conn.execute(
+            "SELECT COUNT(*) FROM incidents"
+        ).fetchone()[0]
+
+        # Reset the counter only when the table is empty
+        if remaining == 0:
+            conn.execute(
+                "DELETE FROM sqlite_sequence WHERE name = 'incidents'"
+            )
+
+        conn.commit()
 
         return jsonify({
-            "message": "VirusTotal lookup completed",
-            "provider": "VirusTotal",
-            "result": format_virustotal_result(result)
+            "message": "Incident deleted successfully",
+            "remaining_incidents": remaining,
+            "counter_reset": remaining == 0
         }), 200
 
-    except ValueError as error:
-        return jsonify({"error": str(error)}), 400
+    except Exception as e:
+        conn.rollback()
+        return jsonify({"error": str(e)}), 500
 
-    except ThreatIntelError as error:
-        return jsonify({
-            "error": error.message
-        }), error.status_code
+    finally:
+        conn.close()
 
 
 @app.route("/api/investigate/abuseipdb", methods=["POST"])
